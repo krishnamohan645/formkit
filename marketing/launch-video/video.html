@@ -48,11 +48,11 @@ body{width:1920px;height:1080px;overflow:hidden;background:var(--ink);font-famil
  <div class="abs" id="wm" style="left:635px;top:440px;font-size:200px;font-weight:700;letter-spacing:-.055em;line-height:1;white-space:nowrap"></div></div>
 
 <div class="sc cream" id="s4"><div class="h" id="h4" style="top:110px;font-size:132px"></div>
- <div class="c" style="perspective:2200px;top:660px"><div id="ed"><div class="mono" style="width:1500px;height:560px;margin:-280px 0 0 -750px;background:#171614;border-radius:32px;color:#f6f4ef;font-size:35px;line-height:66px;padding:88px 60px 0;position:relative;box-shadow:0 80px 140px -50px #171614bb">
+ <div class="c" style="perspective:2200px;top:660px"><div id="ed"><div class="mono" style="width:1500px;height:600px;margin:-300px 0 0 -750px;background:#171614;border-radius:32px;color:#f6f4ef;font-size:35px;line-height:66px;padding:88px 60px 0;position:relative;box-shadow:0 80px 140px -50px #171614bb">
  <div class="abs" style="left:34px;top:30px;display:flex;gap:12px"><b style="width:16px;height:16px;border-radius:50%;background:#fda4af"></b><b style="width:16px;height:16px;border-radius:50%;background:#fde68a"></b><b style="width:16px;height:16px;border-radius:50%;background:#86efac"></b></div>
- <div id="mark" class="abs" style="left:40px;right:40px;top:154px;height:66px;border-radius:14px;background:#fef08a2b;border-left:6px solid var(--butter);transform-origin:left"></div><div style="position:relative;white-space:pre">&lt;<s>form</s>
-  action="<em id="ty4"></em>"
-  method="POST"&gt;
+ <div id="mark" class="abs" style="left:40px;right:40px;top:154px;height:132px;border-radius:14px;background:#fef08a2b;border-left:6px solid var(--butter);transform-origin:left"></div><div style="position:relative;white-space:pre">&lt;<s>form</s> method="POST"
+  action="<em id="ty4"></em>"&gt;
+<em id="ty4b"></em>
   &lt;<s>input</s> name="email" /&gt;
   &lt;<s>textarea</s> name="message" /&gt;
 &lt;/<s>form</s>&gt;</div></div></div></div></div>
@@ -94,7 +94,7 @@ function W(id,t,a,st=.08,end=99){[...$(id).children].forEach((w,i)=>{const p=P(t
  S(w,{y:L(90,0,p)-110*q,o:cl(p*1.3)*(1-q),b:22*(1-p)+18*q,r:L(5,0,p)});const u=w.querySelector('i');if(u)u.style.transform=`rotate(-.8deg) scaleX(${P(t,a+i*st+.3,.5,io)})`})}
 const type=(id,str,t,a,d)=>$(id).textContent=str.slice(0,Math.round(str.length*cl((t-a)/d)));
 let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
-words('h2','But did it _arrive?');words('h4','Setup is *one* *line.*');words('h5','Every message. *One* *inbox.*');words('h5b','With a reply *ready.*');
+words('h2','But did it _arrive?');words('h4','Setup is *two* *lines.*');words('h5','Every message. *One* *inbox.*');words('h5b','With a reply *ready.*');
 words('h6','Spam stops _here.');words('h6b','No CAPTCHA puzzles.');words('h7','Then send it *anywhere.*');words('h9','Forms everyone *loves.*');
 $('wm').innerHTML=[...'GetFormKit'].map(c=>`<span style="display:inline-block">${c}</span>`).join('');
 const leads=[['M','Maya','New website for our bakery','Lead','--butter'],['J','Jonas','Can we book a call Tuesday?','Meeting','--sky'],['A','Aisha','Question about pricing','Question','--lav'],['L','Leo','Loved the portfolio!','Feedback','--mint'],['S','Sara','Quote for a rebrand','Lead','--peach']];
@@ -118,7 +118,7 @@ window.seek=t=>{for(let i=1;i<=9;i++)$('s'+i).style.visibility=t>=cuts[i-1]&&t<c
   ['l3','l2','l1'].forEach((l,i)=>{const p=P(t,6.16+i*.11,.4,back);$(l).style.transform=`translateY(${L(-16,0,p)}px)`;$(l).style.opacity=cl(p*2)});
   [...$('wm').children].forEach((c,i)=>{const p=P(t,7.03+i*.02,.45);S(c,{x:L(-70,0,p)+(i*260+300)*z,y:0,o:p*(1-z),b:18*(1-p)+20*z})})}
  if(n==4){W('h4',t,8.05,.09,11.6);const p=P(t,8,1.1),q=P(t,11.65,.35,inn),d=(t-8)/4;S('ed',{y:L(700,0,p),rx:L(48,14,p)-10*d,ry:L(-26,-9,p)+13*d,r:L(6,1,p)-d,s:(L(.8,.97,p)+.06*d)*(1+q*.9),b:14*(1-p)+26*q,o:1-q});
-  type('ty4','https://api.getformkit.com/submit',t,8.9,1.25);S('mark',{});$('mark').style.transform=`scaleX(${P(t,10.2,.45,io)})`}
+  type('ty4','https://api.getformkit.com/submit',t,8.9,.75);type('ty4b','  <input name="access_key" value="YOUR_KEY" hidden />',t,9.65,.6);S('mark',{});$('mark').style.transform=`scaleX(${P(t,10.2,.45,io)})`}
  if(n==5){W('h5',t,12.05,.09,14.3);W('h5b',t,14.6,.09,16.7);const p=P(t,12,1.3),z=P(t,14.35,.85,io),q=P(t,16.65,.35,inn),d=(t-12)/5;
   S('win',{y:L(800,0,p)+L(0,175,z)-1100*q,x:L(0,-470,z),rx:L(52,9,p)*(1-z*.8),ry:L(22,5,p)*(1-z)-3*z*d,r:L(-14,-1.5,p)*(1-z),s:L(.8,.93,p)+z*.52+.03*d,b:16*(1-p)+24*q});
   let cnt=0;[...$('rows').children].forEach((r,i)=>{const a=12.5+(4-i)*.375,k=P(t,a,.5,back);if(t>=a)cnt++;let y=i*128;for(let j=0;j<i;j++)y-=128*(1-P(t,12.5+(4-j)*.375,.5));S(r,{y:y-60*(1-k),o:cl(k*1.5),s:L(.9,1,k)});r.style.background=i==0&&t>14?'#fefce8':'#fff';r.style.boxShadow=i==0&&t>14?'inset 5px 0 0 #171614':''});$('cnt').textContent=cnt+' new';
