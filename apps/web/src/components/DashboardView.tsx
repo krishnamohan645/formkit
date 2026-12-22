@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { SIGNUPS_OPEN, type FormField } from "@getformkit/shared";
 import { FormBuilderView } from "./FormBuilderView.js";
+import { WaitlistForm } from "./WaitlistForm.js";
 import {
   INITIAL_FORMS,
   INITIAL_SUBMISSIONS,
@@ -593,7 +594,7 @@ export function DashboardView() {
             </h1>
             <p className="mt-1.5 text-sm text-[#5d5b55]">
               {signupClosed
-                ? "Signups aren't open yet. We're getting FormKit ready for launch."
+                ? "Signups aren't open yet. Leave your email and we'll tell you when they do."
                 : authMode === "signup"
                 ? "Start free in under 60 seconds. No credit card required."
                 : "Sign in to manage your forms, inbox, webhooks, and analytics."}
@@ -622,9 +623,7 @@ export function DashboardView() {
           </div>
 
           {signupClosed ? (
-            <button type="button" disabled className="gk-btn-dark w-full cursor-not-allowed opacity-60">
-              Coming soon
-            </button>
+            <WaitlistForm />
           ) : (
           <>
           <form onSubmit={handleAuthSubmit} className="space-y-3.5">
