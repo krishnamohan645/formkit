@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-// Any form endpoint that accepts a JSON POST (e.g. https://formspree.io/f/xxxx).
+// Google Apps Script web app URL (see scripts/waitlist-google-sheet.gs).
 const WAITLIST_URL = (import.meta.env.VITE_WAITLIST_URL as string | undefined)?.trim() || "";
 
 export function WaitlistForm() {
@@ -14,10 +14,12 @@ export function WaitlistForm() {
       if (!WAITLIST_URL) throw new Error("VITE_WAITLIST_URL is not set");
       const res = await fetch(WAITLIST_URL, {
         method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
+        // text/plain avoids a CORS preflight, which Apps Script cannot answer.
+        headers: { "content-type": "text/plain;charset=utf-8" },
         body: JSON.stringify({ email: email.trim(), source: "coming-soon" }),
       });
-      if (!res.ok) throw new Error(`Waitlist request failed (${res.status})`);
+      const data = (await res.json()) as { ok?: boolean };
+      if (!res.ok || !data.ok) throw new Error(`Waitlist request failed (${res.status})`);
       setStatus("done");
     } catch (err) {
       console.error(err);
