@@ -35,7 +35,7 @@ const INTEGRATIONS: IntegrationItem[] = [
     badge: "MCP Native",
     badgeCls: "bg-[#bae6fd] text-[#0c4a6e]",
     purpose: "Let your coding assistant generate forms and wire endpoints straight into your codebase.",
-    setup: "Add FormKit to your Cursor MCP config using your Bearer API key.",
+    setup: "Add GetFormKit to your Cursor MCP config using your Bearer API key.",
   },
   {
     name: "ChatGPT & OpenAI",

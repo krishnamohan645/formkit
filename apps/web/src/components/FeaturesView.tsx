@@ -148,7 +148,7 @@ Body: Hi {{name}}, thanks for reaching out! We'll reply within 24 hours.`,
       { title: "Dynamic {{field}} Templates", desc: "Inject any submitted field directly into email subjects and autoresponder messages.", benefit: "Personalized alerts" },
       { title: "Multiple Recipients & CC", desc: "Notify your sales, support, and ops addresses at the same time from a single form.", benefit: "Team alignment" },
       { title: "Autoresponder Confirmations", desc: "Send submitters a polite confirmation email automatically as soon as they submit.", benefit: "Instant trust" },
-      { title: "Custom Brand Color & White-Label", desc: "Style notification emails and thank-you pages with your color and hide FormKit branding.", benefit: "Agency polish" },
+      { title: "Custom Brand Color & White-Label", desc: "Style notification emails and thank-you pages with your color and hide GetFormKit branding.", benefit: "Agency polish" },
       { title: "Slack, Discord & Telegram", desc: "Send instant formatted notifications directly to your team chat channels.", benefit: "Faster responses" },
       { title: "Zapier, Make, Sheets & Notion", desc: "Ready-to-paste webhook guides connect your forms to thousands of apps in minutes.", benefit: "Connect anything" },
     ],
@@ -294,7 +294,7 @@ export function FeaturesView({
 
           <div className="mt-8 flex flex-wrap gap-3">
             <button type="button" onClick={onOpenDashboard} className="gk-btn-dark">
-              Start free with FormKit
+              Start free with GetFormKit
               <ArrowRight className="h-4 w-4" />
             </button>
             <button type="button" onClick={onOpenCompare} className="gk-btn-line">

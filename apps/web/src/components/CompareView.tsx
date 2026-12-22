@@ -4,9 +4,9 @@ import { Check, X } from "lucide-react";
 const COMPETITORS = {
   web3forms: {
     name: "Web3Forms",
-    headline: "FormKit vs Web3Forms",
+    headline: "GetFormKit vs Web3Forms",
     summary:
-      "Web3Forms charges extra add-ons for white-label (+$9/mo), seats (+$5/seat/mo), and storage (+$3/10GB/mo), and gates Turnstile and webhooks behind paid plans. FormKit keeps your exact field names while doubling your free quota and adding AI triage + visual builder.",
+      "Web3Forms charges extra add-ons for white-label (+$9/mo), seats (+$5/seat/mo), and storage (+$3/10GB/mo), and gates Turnstile and webhooks behind paid plans. GetFormKit keeps your exact field names while doubling your free quota and adding AI triage + visual builder.",
     rows: [
       ["Free monthly submissions", "500 / mo", "250 / mo"],
       ["Free history retention", "90 days", "30 days"],
@@ -21,9 +21,9 @@ const COMPETITORS = {
   },
   formspree: {
     name: "Formspree",
-    headline: "FormKit vs Formspree",
+    headline: "GetFormKit vs Formspree",
     summary:
-      "Formspree caps its free tier at just 50 submissions/month and gets pricey fast for growing teams. FormKit gives 10× more free submissions with global edge speed and AI reply drafts.",
+      "Formspree caps its free tier at just 50 submissions/month and gets pricey fast for growing teams. GetFormKit gives 10× more free submissions with global edge speed and AI reply drafts.",
     rows: [
       ["Free monthly submissions", "500 / mo", "50 / mo"],
       ["Visual builder + hosted link", true, false],
@@ -34,9 +34,9 @@ const COMPETITORS = {
   },
   getform: {
     name: "Getform (Forminit)",
-    headline: "FormKit vs Getform",
+    headline: "GetFormKit vs Getform",
     summary:
-      "Getform is a strong developer endpoint. FormKit adds a no-code visual builder, AI lead triage & reply drafts, multi-provider email failover, and white-label client portals.",
+      "Getform is a strong developer endpoint. GetFormKit adds a no-code visual builder, AI lead triage & reply drafts, multi-provider email failover, and white-label client portals.",
     rows: [
       ["Visual no-code builder", true, false],
       ["AI lead summary & drafts", true, false],
@@ -47,9 +47,9 @@ const COMPETITORS = {
   },
   formspark: {
     name: "Formspark",
-    headline: "FormKit vs Formspark",
+    headline: "GetFormKit vs Formspark",
     summary:
-      "Formspark offers a one-time 250 submission trial instead of a recurring free plan. FormKit gives 500 free submissions every month, Turnstile, webhooks, and AI triage.",
+      "Formspark offers a one-time 250 submission trial instead of a recurring free plan. GetFormKit gives 500 free submissions every month, Turnstile, webhooks, and AI triage.",
     rows: [
       ["Recurring free allowance", "500 / mo", "250 total trial"],
       ["AI intent & urgency scoring", true, false],
@@ -60,9 +60,9 @@ const COMPETITORS = {
   },
   basin: {
     name: "Basin",
-    headline: "FormKit vs Basin",
+    headline: "GetFormKit vs Basin",
     summary:
-      "Basin has no permanent free tier and focuses primarily on backend form endpoints. FormKit ships both a visual builder for non-developers and senior-grade edge APIs.",
+      "Basin has no permanent free tier and focuses primarily on backend form endpoints. GetFormKit ships both a visual builder for non-developers and senior-grade edge APIs.",
     rows: [
       ["Free monthly submissions", "500 / mo", "Trial only"],
       ["No-code hosted forms", true, false],
@@ -73,7 +73,7 @@ const COMPETITORS = {
   },
   tally: {
     name: "Tally",
-    headline: "FormKit vs Tally",
+    headline: "GetFormKit vs Tally",
     summary:
       "Tally is great for visual forms, but it's not a headless API backend for custom HTML/React sites with HMAC webhooks, replay logs, or AI lead reply drafts.",
     rows: [
@@ -86,9 +86,9 @@ const COMPETITORS = {
   },
   typeform: {
     name: "Typeform",
-    headline: "FormKit vs Typeform",
+    headline: "GetFormKit vs Typeform",
     summary:
-      "Typeform limits free accounts to just 10 responses/month and starts around $29+/mo. FormKit gives 50× more free responses plus both visual and custom-coded forms.",
+      "Typeform limits free accounts to just 10 responses/month and starts around $29+/mo. GetFormKit gives 50× more free responses plus both visual and custom-coded forms.",
     rows: [
       ["Free monthly submissions", "500 / mo", "10 / mo"],
       ["Custom HTML/React API", true, false],
@@ -99,9 +99,9 @@ const COMPETITORS = {
   },
   jotform: {
     name: "Jotform",
-    headline: "FormKit vs Jotform",
+    headline: "GetFormKit vs Jotform",
     summary:
-      "Jotform caps free accounts at 100 submissions/month and feels heavy for modern Jamstack/agency workflows. FormKit is fast, minimal, and built for modern teams.",
+      "Jotform caps free accounts at 100 submissions/month and feels heavy for modern Jamstack/agency workflows. GetFormKit is fast, minimal, and built for modern teams.",
     rows: [
       ["Free monthly submissions", "500 / mo", "100 / mo"],
       ["Headless API + custom design", true, "Limited"],
@@ -126,7 +126,7 @@ export function CompareView() {
           Compare <span className="gk-serif gk-hl gk-hl-butter">every alternative.</span>
         </h1>
         <p className="mt-2 text-sm text-[#5d5b55]">
-          See how FormKit stacks up against the top form backends and builders on the internet.
+          See how GetFormKit stacks up against the top form backends and builders on the internet.
         </p>
       </div>
 
@@ -157,7 +157,7 @@ export function CompareView() {
             <thead className="bg-[#f3f1ec] text-xs font-semibold uppercase tracking-wider text-[#5d5b55]">
               <tr>
                 <th className="px-6 py-3">Capability</th>
-                <th className="px-6 py-3 text-[#171614]">FormKit</th>
+                <th className="px-6 py-3 text-[#171614]">GetFormKit</th>
                 <th className="px-6 py-3">{comp.name}</th>
               </tr>
             </thead>

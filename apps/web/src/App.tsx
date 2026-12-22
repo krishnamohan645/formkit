@@ -146,7 +146,7 @@ export function App() {
       {!isWorkspaceShell && (
         <div className="flex flex-wrap items-center justify-center gap-2 bg-[#171614] px-4 py-2 text-center text-xs text-[#f6f4ef]">
           <span>
-            <strong>FormKit 1.0</strong> — Better than Web3Forms, Formspree, Tally &amp; Typeform.
+            <strong>GetFormKit 1.0</strong> — Better than Web3Forms, Formspree, Tally &amp; Typeform.
           </span>
           <button
             type="button"
@@ -170,7 +170,7 @@ export function App() {
               <span className="flex h-7 w-7 -rotate-3 items-center justify-center rounded-lg bg-[#171614] text-[#fef08a] transition group-hover:rotate-3">
                 <Layers className="h-4 w-4" strokeWidth={1.8} />
               </span>
-              FormKit
+              GetFormKit
             </button>
             {isWorkspaceShell && (
               <span className="rounded-full border border-[#e7e4dc] bg-white px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#5d5b55]">
@@ -364,7 +364,7 @@ export function App() {
 
         <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 border-x border-[#e7e4dc] px-8 py-8 text-xs text-[#5d5b55]">
           <span>
-            © {new Date().getFullYear()} <strong className="text-[#171614]">FormKit</strong> — A{" "}
+            © {new Date().getFullYear()} <strong className="text-[#171614]">GetFormKit</strong> — A{" "}
             <a
               href="https://venizor.com"
               target="_blank"

@@ -1219,9 +1219,9 @@ app.post("/auth/request-reset", async (c) => {
   c.executionCtx.waitUntil(
     sendEmail(c.env, {
       to: user.email,
-      subject: "Reset your FormKit password",
+      subject: "Reset your GetFormKit password",
       text: `Use this link to reset your password (valid for 1 hour):\n\n${resetLink}`,
-      html: `<p>Click below to reset your FormKit password (valid for 1 hour):</p><p><a href="${resetLink}">Reset Password</a></p>`,
+      html: `<p>Click below to reset your GetFormKit password (valid for 1 hour):</p><p><a href="${resetLink}">Reset Password</a></p>`,
     })
   );
 
@@ -1673,7 +1673,7 @@ app.patch("/v1/forms/:formId", async (c) => {
         return c.json(
           {
             error:
-              "Removing 'Powered by FormKit' requires the Agency plan ($59/mo).",
+              "Removing 'Powered by GetFormKit' requires the Agency plan ($59/mo).",
           },
           403
         );
@@ -1968,9 +1968,9 @@ app.post("/v1/team/invite", async (c) => {
   c.executionCtx.waitUntil(
     sendEmail(c.env, {
       to: email,
-      subject: `You're invited to ${workspace?.name || "a FormKit workspace"}`,
+      subject: `You're invited to ${workspace?.name || "a GetFormKit workspace"}`,
       text: `You have been invited as ${parsed.data.role}. Accept your invite here (expires in 7 days):\n\n${inviteUrl}`,
-      html: `<p>You have been invited to join <strong>${workspace?.name || "FormKit Workspace"}</strong> as <strong>${parsed.data.role}</strong>.</p><p><a href="${inviteUrl}">Accept Invitation</a></p><p>This link expires in 7 days.</p>`,
+      html: `<p>You have been invited to join <strong>${workspace?.name || "GetFormKit Workspace"}</strong> as <strong>${parsed.data.role}</strong>.</p><p><a href="${inviteUrl}">Accept Invitation</a></p><p>This link expires in 7 days.</p>`,
     })
   );
 

@@ -168,7 +168,7 @@ export function renderSubmissionEmail(params: {
       : "#111827";
   const footerHtml = params.hideBranding
     ? ""
-    : `<p style="margin:18px 0 0;color:#9ca3af;font-size:11px;text-align:center;">Delivered securely by FormKit</p>`;
+    : `<p style="margin:18px 0 0;color:#9ca3af;font-size:11px;text-align:center;">Delivered securely by GetFormKit</p>`;
 
   const html = `<!doctype html><html><body style="font-family:system-ui,-apple-system,sans-serif;background:#f9fafb;padding:24px;"><div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-top:4px solid ${accent};border-radius:10px;padding:24px;"><h2 style="margin:0 0 4px;color:#111827;font-size:18px;">${escapeHtml(emailSubject)}</h2><p style="margin:0 0 16px;color:#6b7280;font-size:13px;">Received via ${escapeHtml(params.formName)}</p>${aiBadge}<table style="width:100%;border-collapse:collapse;font-size:14px;">${rowsHtml}</table>${footerHtml}</div></body></html>`;
 

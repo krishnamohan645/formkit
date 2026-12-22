@@ -17,7 +17,7 @@ export function MigrateView() {
   const [apiUrl, setApiUrl] = useState(initialConfig.apiUrl);
   const [accessKey, setAccessKey] = useState("demo-key-123");
   const [email, setEmail] = useState("lead@example.com");
-  const [message, setMessage] = useState("Testing migration from Web3Forms to FormKit!");
+  const [message, setMessage] = useState("Testing migration from Web3Forms to GetFormKit!");
   const [testing, setTesting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; status: number; body: string } | null>(null);
@@ -36,7 +36,7 @@ export function MigrateView() {
       const res = await sendTestSubmission(apiUrl, {
         access_key: accessKey.trim(),
         subject: "Live Migration Test",
-        from_name: "FormKit Migration Tester",
+        from_name: "GetFormKit Migration Tester",
         email: email.trim(),
         message: message.trim(),
       });
@@ -64,7 +64,7 @@ export function MigrateView() {
           <span className="gk-serif gk-hl gk-hl-mint">one line.</span>
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5d5b55] sm:text-base">
-          FormKit accepts the exact same field names (
+          GetFormKit accepts the exact same field names (
           <code className="rounded bg-[#f3f1ec] px-1.5 py-0.5 text-xs text-[#171614]">access_key</code>,{" "}
           <code className="rounded bg-[#f3f1ec] px-1.5 py-0.5 text-xs text-[#171614]">subject</code>,{" "}
           <code className="rounded bg-[#f3f1ec] px-1.5 py-0.5 text-xs text-[#171614]">from_name</code>,{" "}

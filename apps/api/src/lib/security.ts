@@ -1,5 +1,5 @@
 /**
- * Cybersecurity helpers for FormKit Edge API:
+ * Cybersecurity helpers for GetFormKit Edge API:
  * - Per-IP sliding-window rate limiter (defense-in-depth alongside Cloudflare WAF)
  * - SSRF guard for user-supplied webhook / Slack / Discord URLs
  * - Open-redirect & XSS protocol guard for `redirect` field

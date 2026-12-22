@@ -200,7 +200,7 @@ export const INITIAL_SUBMISSIONS: SubmissionItem[] = [
     aiUrgency: 9,
     aiSummary: "Agency looking to migrate 18 sites onto the $59/mo Agency plan; asking about custom DKIM.",
     aiReplyDraft:
-      "Hi Rohan,\n\nThanks for reaching out! Yes — FormKit is built specifically for agencies migrating from Web3Forms. You can switch your 18 sites with a 1-line endpoint change (all field names like access_key, subject, and botcheck stay compatible).\n\nCustom sending domains (SPF/DKIM) and white-label client magic-link portals are both included on the Agency plan. Happy to set up a migration checklist or hop on a quick call this week!\n\nBest,\nFormKit Team",
+      "Hi Rohan,\n\nThanks for reaching out! Yes — GetFormKit is built specifically for agencies migrating from Web3Forms. You can switch your 18 sites with a 1-line endpoint change (all field names like access_key, subject, and botcheck stay compatible).\n\nCustom sending domains (SPF/DKIM) and white-label client magic-link portals are both included on the Agency plan. Happy to set up a migration checklist or hop on a quick call this week!\n\nBest,\nGetFormKit Team",
     emailStatus: "sent",
     createdAt: "2026-12-19T05:54:00Z",
   },
@@ -223,7 +223,7 @@ export const INITIAL_SUBMISSIONS: SubmissionItem[] = [
     aiUrgency: 6,
     aiSummary: "Developer asking which HTTP headers carry the HMAC timestamp and signature.",
     aiReplyDraft:
-      "Hi Elena,\n\nEvery webhook includes:\n- x-getformkit-timestamp (Unix seconds)\n- x-getformkit-signature (v1=<hmac_sha256_hex>)\n\nCompute HMAC-SHA256 over `${timestamp}.${rawBody}` using your whsec_ signing secret. Let me know if you'd like a Workers snippet!\n\nBest,\nFormKit Team",
+      "Hi Elena,\n\nEvery webhook includes:\n- x-getformkit-timestamp (Unix seconds)\n- x-getformkit-signature (v1=<hmac_sha256_hex>)\n\nCompute HMAC-SHA256 over `${timestamp}.${rawBody}` using your whsec_ signing secret. Let me know if you'd like a Workers snippet!\n\nBest,\nGetFormKit Team",
     emailStatus: "sent",
     createdAt: "2026-12-19T04:12:00Z",
   },

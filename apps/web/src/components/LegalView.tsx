@@ -6,12 +6,12 @@ const DOCS: Record<
 > = {
   terms: {
     title: "Terms of Service",
-    subtitle: "Clear rules governing your use of FormKit, operated by Venizor.",
+    subtitle: "Clear rules governing your use of GetFormKit, operated by Venizor.",
     updated: "December 22, 2026",
     sections: [
       [
         "1. Service Overview",
-        "FormKit provides serverless form submission ingestion, spam filtering, email notifications, HMAC-signed webhook delivery, built-in Thank-You pages, optional AI lead triage, attribution analytics, remote MCP access, and agency client portals.",
+        "GetFormKit provides serverless form submission ingestion, spam filtering, email notifications, HMAC-signed webhook delivery, built-in Thank-You pages, optional AI lead triage, attribution analytics, remote MCP access, and agency client portals.",
       ],
       [
         "2. Accounts, Keys & Security",
@@ -35,7 +35,7 @@ const DOCS: Record<
       ],
       [
         "7. Availability & Limitation of Liability",
-        "FormKit runs on Cloudflare edge infrastructure with multi-provider email failover where configured, but no cloud service can guarantee 100% uninterrupted delivery. To the maximum extent permitted by law, FormKit and Venizor are not liable for indirect, incidental, or consequential damages.",
+        "GetFormKit runs on Cloudflare edge infrastructure with multi-provider email failover where configured, but no cloud service can guarantee 100% uninterrupted delivery. To the maximum extent permitted by law, GetFormKit and Venizor are not liable for indirect, incidental, or consequential damages.",
       ],
       [
         "8. Contact & Changes",
@@ -66,11 +66,11 @@ const DOCS: Record<
       ],
       [
         "5. Infrastructure & Sub-Processors",
-        "FormKit runs on Cloudflare (Workers, D1 database, R2 object storage, Turnstile). Transactional email alerts and autoresponders are sent via Resend (primary) and Postmark (optional failover). Subscriptions and invoicing are handled by Paddle. User-configured integrations (Slack, Discord, Telegram, Notion, webhooks) send data only to endpoints you explicitly configure.",
+        "GetFormKit runs on Cloudflare (Workers, D1 database, R2 object storage, Turnstile). Transactional email alerts and autoresponders are sent via Resend (primary) and Postmark (optional failover). Subscriptions and invoicing are handled by Paddle. User-configured integrations (Slack, Discord, Telegram, Notion, webhooks) send data only to endpoints you explicitly configure.",
       ],
       [
         "6. Browser Storage & Cookies",
-        "The FormKit app uses strictly necessary localStorage keys to keep you signed in, remember your API URL, and record your cookie banner preference. We do not use third-party advertising trackers or cross-site ad cookies.",
+        "The GetFormKit app uses strictly necessary localStorage keys to keep you signed in, remember your API URL, and record your cookie banner preference. We do not use third-party advertising trackers or cross-site ad cookies.",
       ],
       [
         "7. Data Retention & Deletion",
@@ -89,7 +89,7 @@ const DOCS: Record<
     sections: [
       [
         "1. Prohibited Content & Activity",
-        "You may not use FormKit to collect passwords, banking credentials, or credit card numbers (phishing); send unsolicited bulk email or spam; distribute malware or executable uploads; impersonate brands; or launch automated floods against any endpoint.",
+        "You may not use GetFormKit to collect passwords, banking credentials, or credit card numbers (phishing); send unsolicited bulk email or spam; distribute malware or executable uploads; impersonate brands; or launch automated floods against any endpoint.",
       ],
       [
         "2. Built-In Technical Safeguards",

@@ -26,12 +26,12 @@ const DOC_PAGES: DocPage[] = [
     group: "Start Here",
     title: "Introduction",
     summary:
-      "FormKit is an edge-native form backend, AI lead inbox, and remote MCP server built on Cloudflare Workers, D1, and R2.",
+      "GetFormKit is an edge-native form backend, AI lead inbox, and remote MCP server built on Cloudflare Workers, D1, and R2.",
     blocks: [
       {
         id: "what-is-getformkit",
-        heading: "What is FormKit?",
-        body: "Instead of building custom SMTP servers, rate limiters, and spam filters for every website, point your HTML form or fetch() call at POST https://api.getformkit.com/submit. FormKit validates, filters spam, stores submissions, sends email alerts with failover, triggers HMAC-signed webhooks, and exposes your workspace over MCP.",
+        heading: "What is GetFormKit?",
+        body: "Instead of building custom SMTP servers, rate limiters, and spam filters for every website, point your HTML form or fetch() call at POST https://api.getformkit.com/submit. GetFormKit validates, filters spam, stores submissions, sends email alerts with failover, triggers HMAC-signed webhooks, and exposes your workspace over MCP.",
         bullets: [
           "Drop-in Web3Forms compatibility: keep access_key, subject, from_name, replyto, redirect, and botcheck.",
           "Zero-CAPTCHA spam defense: invisible honeypot, timing checks, disposable email detection, and SHA-256 shared reputation.",
@@ -420,7 +420,7 @@ export function DocsView() {
         <div className="mt-8 rounded-xl border border-[#e7e4dc] bg-white px-3 py-2.5 text-[11px] font-medium text-[#5d5b55]">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#171614]">
             <FileText className="h-3.5 w-3.5" />
-            FormKit Docs
+            GetFormKit Docs
           </span>
           <p className="mt-0.5 text-[10px] text-[#8c8980]">Built natively — zero third-party fees</p>
         </div>

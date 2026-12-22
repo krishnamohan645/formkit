@@ -57,7 +57,7 @@ const PLANS = [
       "50,000 submissions / month",
       "1,000 forms · 3-year history",
       "White-label magic-link Client Portals",
-      "Remove 'Powered by FormKit' branding",
+      "Remove 'Powered by GetFormKit' branding",
       "Up to 20 recipients / form + team roles",
       "100 webhooks + priority email support",
     ],
@@ -86,7 +86,7 @@ const MATRIX_ROWS = [
 const PRICING_FAQS = [
   {
     q: "Are there hidden fees for team seats or white-label portals?",
-    a: "No. Unlike tools that charge $9/mo extra for branding removal or $5/seat/mo for teammates, FormKit bundles white-label portals and generous limits right inside the Agency plan.",
+    a: "No. Unlike tools that charge $9/mo extra for branding removal or $5/seat/mo for teammates, GetFormKit bundles white-label portals and generous limits right inside the Agency plan.",
   },
   {
     q: "What happens if I hit my monthly submission limit?",
@@ -270,7 +270,7 @@ export function PricingView({ onOpenDashboard, onOpenCompare }: PricingViewProps
             <strong className="font-mono text-2xl text-[#be123c]">${competitorBill}/mo</strong>
           </div>
           <div className="flex items-baseline justify-between border-b border-[#171614]/15 pb-3">
-            <span className="text-xs font-semibold text-[#171614]">FormKit all-in</span>
+            <span className="text-xs font-semibold text-[#171614]">GetFormKit all-in</span>
             <strong className="font-mono text-2xl text-[#15803d]">${gfkBill}/mo</strong>
           </div>
           <p className="text-xs text-[#5d5b55]">

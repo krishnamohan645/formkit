@@ -200,7 +200,7 @@ export function renderThankYouHtml(params: {
     <h1>${title}</h1>
     <p>${message}</p>
     ${safeBack ? `<a class="btn" href="${safeBack}">Go back</a>` : ""}
-    ${params.hideBranding ? "" : `<div class="foot">Powered by FormKit</div>`}
+    ${params.hideBranding ? "" : `<div class="foot">Powered by GetFormKit</div>`}
   </main>
 </body>
 </html>`;
@@ -218,7 +218,7 @@ const MCP_PROTOCOL_VERSION = "2025-03-26";
 export const MCP_TOOLS = [
   {
     name: "list_forms",
-    description: "List all forms in the authenticated FormKit workspace.",
+    description: "List all forms in the authenticated GetFormKit workspace.",
     inputSchema: { type: "object", properties: {} },
   },
   {

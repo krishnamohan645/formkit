@@ -575,7 +575,7 @@ export function DashboardView() {
         <div className="w-full max-w-[440px] rounded-2xl border border-[#e7e4dc] bg-white p-8 shadow-[0_18px_50px_-24px_rgba(23,22,20,0.18)]">
           <div className="mb-6">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8c8980]">
-              FormKit Workspace
+              GetFormKit Workspace
             </p>
             <h1 className="mt-1.5 text-[28px] font-bold tracking-[-0.03em] text-[#171614]">
               {signupClosed ? (
@@ -1737,7 +1737,7 @@ export function DashboardView() {
                 </span>
               </div>
               <p className="mt-1 text-xs text-[#5d5b55]">
-                Your session is authenticated against your FormKit Cloudflare Worker.
+                Your session is authenticated against your GetFormKit Cloudflare Worker.
               </p>
 
               <dl className="mt-5 divide-y divide-[#e7e4dc] rounded-xl border border-[#e7e4dc] bg-white text-xs">
@@ -2119,7 +2119,7 @@ export function DashboardView() {
                       className="accent-[#171614]"
                     />
                     <span>
-                      Hide &ldquo;Powered by FormKit&rdquo;
+                      Hide &ldquo;Powered by GetFormKit&rdquo;
                       <span className="ml-1.5 rounded-full border border-[#fde047] bg-[#fef08a]/70 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#713f12]">
                         Agency ($59/mo)
                       </span>

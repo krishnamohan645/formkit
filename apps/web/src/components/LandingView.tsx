@@ -80,7 +80,7 @@ const FAQS = [
   },
   {
     q: "How does it compare to Tally, Typeform & Jotform?",
-    a: "Typeform and Jotform charge $29–$99/mo for basic branding removal and team seats. FormKit gives you BOTH a no-code visual builder (with hosted links) AND a full headless developer API at a fraction of the cost.",
+    a: "Typeform and Jotform charge $29–$99/mo for basic branding removal and team seats. GetFormKit gives you BOTH a no-code visual builder (with hosted links) AND a full headless developer API at a fraction of the cost.",
   },
   {
     q: "Do you ever sell customer contact details?",
@@ -138,7 +138,7 @@ const ALL_FEATURES: Array<{
   { cat: "Email & Integrations", title: "Dynamic {{field}} Templates", desc: "Personalize email subjects and autoresponders with fields like {{name}} or {{company}}.", dot: "bg-[#fed7aa]" },
   { cat: "Email & Integrations", title: "Multiple Recipients & CC", desc: "Send alerts to multiple team addresses and CC emails on the same form.", dot: "bg-[#fed7aa]" },
   { cat: "Email & Integrations", title: "Autoresponder Confirmations", desc: "Automatically reply to every person who submits your form with your own custom message.", dot: "bg-[#fed7aa]" },
-  { cat: "Email & Integrations", title: "Custom Brand Color & White-Label", desc: "Style emails and thank-you pages with your color and hide 'Powered by FormKit'.", dot: "bg-[#fed7aa]" },
+  { cat: "Email & Integrations", title: "Custom Brand Color & White-Label", desc: "Style emails and thank-you pages with your color and hide 'Powered by GetFormKit'.", dot: "bg-[#fed7aa]" },
   { cat: "Email & Integrations", title: "Slack, Discord & Telegram", desc: "Get instant formatted lead alerts right inside your team chat channels.", dot: "bg-[#fed7aa]" },
   { cat: "Email & Integrations", title: "Zapier, Make, Sheets & Notion", desc: "Ready-to-paste webhook guides connect your forms to thousands of apps in minutes.", dot: "bg-[#fed7aa]" },
   // Developers & MCP
@@ -275,8 +275,8 @@ export function LandingView({
               </div>
               <span className="font-semibold text-[#171614]">
                 {mode === "everyone"
-                  ? "FormKit Workspace — Live Inbox"
-                  : "FormKit Edge API — Developer Mode"}
+                  ? "GetFormKit Workspace — Live Inbox"
+                  : "GetFormKit Edge API — Developer Mode"}
               </span>
               <span className="rounded-full bg-[#bbf7d0] px-2.5 py-0.5 text-[10px] font-bold text-[#15803d]">
                 Spam-free
@@ -931,7 +931,7 @@ export function LandingView({
               <strong className="font-mono text-2xl text-[#be123c]">${competitorBill}/mo</strong>
             </div>
             <div className="flex items-baseline justify-between border-b border-[#171614]/15 pb-3">
-              <span className="text-sm font-semibold text-[#171614]">FormKit all-in</span>
+              <span className="text-sm font-semibold text-[#171614]">GetFormKit all-in</span>
               <strong className="font-mono text-2xl text-[#15803d]">${gfkBill}/mo</strong>
             </div>
             <p className="text-xs text-[#5d5b55]">

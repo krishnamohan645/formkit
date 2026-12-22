@@ -192,7 +192,7 @@ export function HostedFormView({ accessKey }: { accessKey: string }) {
         ) : (
           <>
             <h1 className="text-2xl font-bold tracking-tight text-slate-950">{name}</h1>
-            <p className="mt-1 text-xs text-slate-500">Powered by FormKit</p>
+            <p className="mt-1 text-xs text-slate-500">Powered by GetFormKit</p>
 
             {error && (
               <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">

@@ -1,0 +1,135 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@1,6..72,400&display=block">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#171614;--bg:#faf9f6;--line:#e7e4dc;--mut:#5d5b55;--dim:#8c8980;--butter:#fef08a;--mint:#bbf7d0;--sky:#bae6fd;--lav:#e9d5ff;--peach:#fed7aa;--rose:#fecdd3}
+body{width:1920px;height:1080px;overflow:hidden;background:var(--ink);font-family:"Instrument Sans";color:var(--ink);-webkit-font-smoothing:antialiased}
+.sc{position:absolute;inset:0;overflow:hidden;visibility:hidden}
+.c{position:absolute;left:50%;top:50%}
+.abs{position:absolute}
+.cream{background:radial-gradient(circle at 12% 15%,#fef08a88,transparent 42%),radial-gradient(circle at 88% 88%,#bae6fd99,transparent 45%),#f8f6f0}
+.dark{background:radial-gradient(circle at 50% 40%,#2b2925,#141311 70%)}
+.h{position:absolute;z-index:5;left:0;right:0;text-align:center;font-weight:700;letter-spacing:-.045em;line-height:1.08;white-space:nowrap}
+.h span{display:inline-block;margin:0 .115em}
+.se{font-family:"Newsreader";font-style:italic;font-weight:400;letter-spacing:-.03em}
+.hl{position:relative;z-index:1}
+.hl i{position:absolute;left:-.08em;right:-.08em;bottom:.06em;height:.34em;border-radius:.09em;background:var(--butter);z-index:-1;transform-origin:left}
+.card{background:#fff;border:1px solid #d6d2c7;box-shadow:0 60px 120px -40px rgba(23,22,20,.38),0 12px 30px -12px rgba(23,22,20,.14)}
+.mono{font-family:"JetBrains Mono"}
+.bar{height:58px;background:#faf9f6;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:11px;padding:0 24px;font-size:19px;font-weight:600}
+.bar b{width:14px;height:14px;border-radius:50%}
+.caret{display:inline-block;width:4px;height:1.05em;background:var(--ink);vertical-align:-.16em;margin-left:4px}
+.pill{border-radius:99px;font-weight:700;display:inline-block}
+.row{position:absolute;left:0;width:100%;height:128px;border-bottom:1px solid var(--line);padding:24px 28px;background:#fff}
+.av{width:42px;height:42px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;margin-right:14px}
+.tile{position:absolute;width:210px;height:112px;border-radius:18px;background:#2a2824;border:1px solid #3c3934;padding:20px}
+.tile u{display:block;height:11px;border-radius:9px;background:#57534b;margin-bottom:13px}
+.chip{position:absolute;left:0;top:0;width:300px;height:88px;margin:-44px 0 0 -150px;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:16px;font-size:30px;font-weight:600}
+.chip b{width:18px;height:18px;border-radius:6px}
+#grain{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 260px rgba(23,22,20,.10)}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<path id="L1" d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/>
+<path id="L2" d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/>
+<path id="L3" d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></defs></svg>
+
+<div class="sc cream" id="s1"><div class="c" id="form"><div class="card" style="width:1000px;margin:-300px 0 0 -500px;border-radius:36px;padding:56px;height:600px;position:relative">
+ <div style="font-size:26px;font-weight:600;color:var(--mut);margin-bottom:18px">Your message</div>
+ <div style="height:300px;border:2px solid #171614;border-radius:22px;background:#faf9f6;padding:34px 38px;font-size:52px;font-weight:500;letter-spacing:-.025em;line-height:1.25"><span id="ty1"></span><span class="caret" id="ca1"></span></div>
+ <div id="btn" style="margin-top:36px;height:104px;border-radius:22px;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:600"></div></div></div>
+ <svg id="cur" class="abs" style="left:0;top:0;filter:drop-shadow(0 8px 12px #0005)" width="84" height="84" viewBox="0 0 24 24"><path d="M4 2l15 11.5-6.6 1L9 21z" fill="#171614" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+
+<div class="sc dark" id="s2"><div class="h" id="h2" style="top:400px;font-size:190px;color:#faf9f6"></div>
+ <div class="c" id="zero"><div class="pill" style="transform:translate(-50%,0);margin-top:190px;white-space:nowrap;border:1px solid #45423b;color:#a8a499;font-size:32px;font-weight:500;padding:18px 36px">0 new messages</div></div></div>
+
+<div class="sc dark" id="s3"><div class="c" id="circ" style="width:2400px;height:2400px;margin:-1200px 0 0 -1200px;border-radius:50%;background:var(--butter)"></div>
+ <div class="c" id="logo"><div id="lbox" style="width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:76px;background:var(--ink);box-shadow:0 50px 90px -30px #0007"></div>
+ <svg id="lsvg" class="abs" style="left:-92px;top:-92px;overflow:visible" width="184" height="184" viewBox="0 0 24 24" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#L3" id="l3"/><use href="#L2" id="l2"/><use href="#L1" id="l1"/></svg></div>
+ <div class="abs" id="wm" style="left:635px;top:440px;font-size:200px;font-weight:700;letter-spacing:-.055em;line-height:1;white-space:nowrap"></div></div>
+
+<div class="sc cream" id="s4"><div class="h" id="h4" style="top:110px;font-size:132px"></div>
+ <div class="c" style="perspective:2200px;top:660px"><div id="ed"><div class="mono" style="width:1500px;height:560px;margin:-280px 0 0 -750px;background:#171614;border-radius:32px;color:#f6f4ef;font-size:35px;line-height:66px;padding:88px 60px 0;position:relative;box-shadow:0 80px 140px -50px #171614bb">
+ <div class="abs" style="left:34px;top:30px;display:flex;gap:12px"><b style="width:16px;height:16px;border-radius:50%;background:#fda4af"></b><b style="width:16px;height:16px;border-radius:50%;background:#fde68a"></b><b style="width:16px;height:16px;border-radius:50%;background:#86efac"></b></div>
+ <div id="mark" class="abs" style="left:40px;right:40px;top:154px;height:66px;border-radius:14px;background:#fef08a2b;border-left:6px solid var(--butter);transform-origin:left"></div><div style="position:relative;white-space:pre">&lt;<s>form</s>
+  action="<em id="ty4"></em>"
+  method="POST"&gt;
+  &lt;<s>input</s> name="email" /&gt;
+  &lt;<s>textarea</s> name="message" /&gt;
+&lt;/<s>form</s>&gt;</div></div></div></div></div>
+<style>.mono s{text-decoration:none;color:#bae6fd}.mono em{font-style:normal;color:#fef08a}</style>
+
+<div class="sc cream" id="s5"><div class="h" id="h5" style="top:78px;font-size:112px"></div><div class="h" id="h5b" style="top:78px;font-size:112px"></div>
+ <div class="c" style="perspective:2400px;top:690px"><div id="win"><div class="card" style="width:1560px;height:820px;margin:-410px 0 0 -780px;border-radius:30px;overflow:hidden;position:relative">
+ <div class="bar"><b style="background:#fda4af"></b><b style="background:#fde68a"></b><b style="background:#86efac"></b><span style="margin-left:18px">GetFormKit Inbox</span><span class="pill" id="cnt" style="margin-left:auto;background:var(--mint);color:#15803d;padding:5px 18px;font-size:17px"></span></div>
+ <div class="abs" id="rows" style="left:0;top:58px;width:640px;bottom:0;border-right:1px solid var(--line);overflow:hidden;background:#fcfbf8"></div>
+ <div class="abs" id="pane" style="left:640px;right:0;top:58px;bottom:0;padding:44px 48px">
+  <div style="font-size:34px;font-weight:700;letter-spacing:-.03em">New website for our bakery</div><div style="font-size:21px;color:var(--mut);margin:8px 0 26px">Maya · maya@example.com</div>
+  <div style="font-size:24px;line-height:1.5;border-top:1px solid var(--line);padding-top:26px"><b>Quick summary:</b> Needs a five-page site with online orders, ready before March.</div>
+  <div id="draft" style="margin-top:30px;border-radius:22px;border:1px solid var(--line);background:#fefce8;padding:30px 32px;height:270px"><div style="font-size:16px;font-weight:700;letter-spacing:.09em;color:var(--dim);margin-bottom:14px">READY-TO-SEND REPLY</div><div style="font-size:26px;line-height:1.5"><span id="ty5"></span><span class="caret" style="width:3px"></span></div></div></div>
+ </div></div></div></div>
+
+<div class="sc dark" id="s6"><div class="c" id="grid"></div><div class="abs" id="scan" style="top:-100px;bottom:-100px;left:0;width:340px;background:linear-gradient(90deg,transparent,#fef08a55 92%,#fef08a);filter:blur(1px)"></div>
+ <div class="abs" id="veil" style="inset:0;background:radial-gradient(ellipse 60% 38% at 50% 50%,#171614f5 35%,transparent)"></div>
+ <div class="h" id="h6" style="top:385px;font-size:180px;color:#faf9f6"></div><div class="h" id="h6b" style="top:610px;font-size:68px;color:#bbb7ac;font-weight:500;letter-spacing:-.03em"></div></div>
+
+<div class="sc cream" id="s7"><div class="abs" id="hub" style="inset:0"><svg class="abs" width="1920" height="1080" id="wires" fill="none"></svg><div id="chips"></div>
+ <div class="abs" id="hubl" style="left:960px;top:430px"><div style="width:190px;height:190px;margin:-95px;border-radius:50px;background:var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 40px 70px -24px #0008"><svg width="112" height="112" viewBox="0 0 24 24" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#L1"/><use href="#L2"/><use href="#L3"/></svg></div></div></div>
+ <div class="h" id="h7" style="top:850px;font-size:124px"></div></div>
+
+<div class="sc" id="s8"><div class="h" id="h8" style="top:420px;font-size:220px"></div></div>
+
+<div class="sc cream" id="s9"><div class="h" id="h9" style="top:420px;font-size:180px"></div>
+ <div class="abs" id="end" style="left:0;right:0;top:590px;text-align:center"><div style="display:inline-flex;align-items:center;gap:30px;font-size:92px;font-weight:700;letter-spacing:-.05em"><div style="width:112px;height:112px;border-radius:30px;background:var(--ink);display:flex;align-items:center;justify-content:center"><svg width="68" height="68" viewBox="0 0 24 24" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#L1"/><use href="#L2"/><use href="#L3"/></svg></div>GetFormKit</div></div>
+ <div class="abs" id="cta" style="left:0;right:0;top:760px;text-align:center"><span class="pill" style="background:var(--ink);color:#fff;font-size:42px;font-weight:600;padding:28px 56px;box-shadow:0 30px 60px -20px #0006">Coming soon. Join the waitlist.</span></div></div>
+<div id="grain"></div>
+<script>
+const $=i=>document.getElementById(i),cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),L=(a,b,p)=>a+(b-a)*p;
+const out=x=>1-(1-x)**4,inn=x=>x**3,io=x=>x<.5?8*x**4:1-(-2*x+2)**4/2,lin=x=>x,back=x=>1+2.4*(x-1)**3+1.4*(x-1)**2;
+const P=(t,a,d,e=out)=>e(cl((t-a)/d));
+function S(el,o){if(typeof el=='string')el=$(el);const{x=0,y=0,z=0,s=1,rx=0,ry=0,r=0,o:op=1,b=0}=o;
+ el.style.transform=`translate3d(${x}px,${y}px,${z}px) rotateX(${rx}deg) rotateY(${ry}deg) rotate(${r}deg) scale(${s})`;el.style.opacity=op;el.style.filter=b>.15?`blur(${b}px)`:el.dataset.f||''}
+// "plain *serif highlighted* plain"
+function words(id,str){const h=$(id);h.innerHTML=str.split(' ').map(w=>w[0]=='*'?`<span class="se hl"><i></i>${w.replace(/\*/g,'')}</span>`:w[0]=='_'?`<span class="se">${w.slice(1)}</span>`:`<span>${w}</span>`).join('')}
+function W(id,t,a,st=.08,end=99){[...$(id).children].forEach((w,i)=>{const p=P(t,a+i*st,.65),q=P(t,end+i*.025,.3,inn);
+ S(w,{y:L(90,0,p)-110*q,o:cl(p*1.3)*(1-q),b:22*(1-p)+18*q,r:L(5,0,p)});const u=w.querySelector('i');if(u)u.style.transform=`rotate(-.8deg) scaleX(${P(t,a+i*st+.3,.5,io)})`})}
+const type=(id,str,t,a,d)=>$(id).textContent=str.slice(0,Math.round(str.length*cl((t-a)/d)));
+let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+words('h2','But did it _arrive?');words('h4','Setup is *one* *line.*');words('h5','Every message. *One* *inbox.*');words('h5b','With a reply *ready.*');
+words('h6','Spam stops _here.');words('h6b','No CAPTCHA puzzles.');words('h7','Then send it *anywhere.*');words('h9','Forms everyone *loves.*');
+$('wm').innerHTML=[...'GetFormKit'].map(c=>`<span style="display:inline-block">${c}</span>`).join('');
+const leads=[['M','Maya','New website for our bakery','Lead','--butter'],['J','Jonas','Can we book a call Tuesday?','Meeting','--sky'],['A','Aisha','Question about pricing','Question','--lav'],['L','Leo','Loved the portfolio!','Feedback','--mint'],['S','Sara','Quote for a rebrand','Lead','--peach']];
+$('rows').innerHTML=leads.map(l=>`<div class="row"><div style="display:flex;align-items:center;font-size:24px;font-weight:600"><span class="av" style="background:var(${l[4]})">${l[0]}</span>${l[1]}<span class="pill" style="margin-left:auto;background:var(${l[4]});font-size:16px;padding:5px 16px">${l[3]}</span></div><div style="font-size:21px;color:var(--mut);margin:6px 0 0 56px">${l[2]}</div></div>`).join('');
+const tiles=[];for(let y=0;y<8;y++)for(let x=0;x<9;x++){const d=document.createElement('div');d.className='tile';d.style.left=(x-4.5)*234+'px';d.style.top=(y-4)*136+'px';d.innerHTML=`<u style="width:${45+R()*45}%"></u><u style="width:${60+R()*40}%"></u><u style="width:${30+R()*40}%"></u>`;$('grid').append(d);tiles.push({d,x,y,good:[[1,1],[7,1],[4,1],[2,6],[6,6]].some(g=>g[0]==x&&g[1]==y),r:R(),r2:R()})}
+const ch=[['Slack','#e9a5c9'],['Google Sheets','#34a853'],['Notion','#171614'],['Zapier','#ff6b2c'],['Airtable','#f9b729'],['HubSpot','#ff7a59'],['Make','#8b3dff'],['n8n','#ea4b71']].map(([n,c],i)=>{const a=(i+.5)/8*Math.PI*2,x=960+Math.cos(a)*690,y=430+Math.sin(a)*305;
+ const d=document.createElement('div');d.className='chip card';d.innerHTML=`<b style="background:${c}"></b>${n}`;$('chips').append(d);const ns='http://www.w3.org/2000/svg',p=document.createElementNS(ns,'path'),o=document.createElementNS(ns,'circle');
+ p.setAttribute('d',`M960 430 Q ${960+(x-960)*.55} ${430+(y-430)*.05} ${x} ${y}`);p.setAttribute('stroke','#171614');p.setAttribute('stroke-width','3');p.setAttribute('opacity','.28');o.setAttribute('r','11');o.setAttribute('fill','#171614');$('wires').append(p,o);const len=p.getTotalLength();p.style.strokeDasharray=len;return{d,x,y,p,o,len}});
+const flash=[['Signed webhooks','--butter'],['Analytics','--sky'],['File uploads','--peach'],['Auto-replies','--mint'],['CSV exports','--lav'],['Built for AI agents','--ink']];
+const cuts=[0,3,6,8,12,17,20,23,26,31.01];
+window.seek=t=>{for(let i=1;i<=9;i++)$('s'+i).style.visibility=t>=cuts[i-1]&&t<cuts[i]?'visible':'hidden';
+ const n=cuts.findIndex((c,i)=>t>=c&&t<cuts[i+1])+1;
+ // shared whip-in / push-out for UI scenes
+ if(n==1){type('ty1','Hi! I love your work. Can you build our new website?',t,.25,1.3);$('ca1').style.opacity=t<1.6||t%.5<.25?1:0;
+  const p=P(t,0,2.1,io),q=P(t,2.68,.32,inn),k=t>2.1&&t<2.22?.96:1;S('form',{s:L(1.75,1,p)*(1+q*.25),x:L(330,0,p),y:L(210,0,p)-1300*q,b:30*q,r:-4*q});
+  const sent=t>=2.2;$('btn').style.background=sent?'#bbf7d0':'#171614';$('btn').style.color=sent?'#15803d':'#fff';$('btn').textContent=sent?'Sent ✓':'Send message';$('btn').style.transform=`scale(${sent?1+.05*(1-P(t,2.2,.4)):k})`;
+  const c=P(t,1.35,.72,io);S('cur',{x:L(1750,1010,c),y:L(1120,745,c)-1300*q,s:k,o:1-q})}
+ if(n==2){W('h2',t,3.02,.17,5.35);const w=$('h2').children[3],p=P(t,4,.7);S(w,{y:L(60,0,p),o:p*(1-P(t,5.35,.5)),b:26*(1-p)+40*P(t,5.35,.5),s:L(1.3,1,p)});$('h2').style.transform=`scale(${1+(t-3)*.03})`;
+  S('zero',{o:P(t,4.5,.4)*(1-P(t,5.3,.3)),y:L(24,0,P(t,4.5,.5))})}
+ if(n==3){S('circ',{s:P(t,6,.6,io)*1});const m=P(t,6.72,.6,io),z=P(t,7.7,.3,inn);S('logo',{x:L(0,-555,m)*(1+z*2),s:P(t,6.02,.55,back)*(1+z*2.2),r:L(-25,-3,P(t,6.02,.8))+3*m,b:24*z,o:1-z*.6});
+  ['l3','l2','l1'].forEach((l,i)=>{const p=P(t,6.16+i*.11,.4,back);$(l).style.transform=`translateY(${L(-16,0,p)}px)`;$(l).style.opacity=cl(p*2)});
+  [...$('wm').children].forEach((c,i)=>{const p=P(t,7.03+i*.02,.45);S(c,{x:L(-70,0,p)+(i*260+300)*z,y:0,o:p*(1-z),b:18*(1-p)+20*z})})}
+ if(n==4){W('h4',t,8.05,.09,11.6);const p=P(t,8,1.1),q=P(t,11.65,.35,inn),d=(t-8)/4;S('ed',{y:L(700,0,p),rx:L(48,14,p)-10*d,ry:L(-26,-9,p)+13*d,r:L(6,1,p)-d,s:(L(.8,.97,p)+.06*d)*(1+q*.9),b:14*(1-p)+26*q,o:1-q});
+  type('ty4','https://api.getformkit.com/submit',t,8.9,1.25);S('mark',{});$('mark').style.transform=`scaleX(${P(t,10.2,.45,io)})`}
+ if(n==5){W('h5',t,12.05,.09,14.3);W('h5b',t,14.6,.09,16.7);const p=P(t,12,1.3),z=P(t,14.35,.85,io),q=P(t,16.65,.35,inn),d=(t-12)/5;
+  S('win',{y:L(800,0,p)+L(0,175,z)-1100*q,x:L(0,-470,z),rx:L(52,9,p)*(1-z*.8),ry:L(22,5,p)*(1-z)-3*z*d,r:L(-14,-1.5,p)*(1-z),s:L(.8,.93,p)+z*.52+.03*d,b:16*(1-p)+24*q});
+  let cnt=0;[...$('rows').children].forEach((r,i)=>{const a=12.5+(4-i)*.375,k=P(t,a,.5,back);if(t>=a)cnt++;let y=i*128;for(let j=0;j<i;j++)y-=128*(1-P(t,12.5+(4-j)*.375,.5));S(r,{y:y-60*(1-k),o:cl(k*1.5),s:L(.9,1,k)});r.style.background=i==0&&t>14?'#fefce8':'#fff';r.style.boxShadow=i==0&&t>14?'inset 5px 0 0 #171614':''});$('cnt').textContent=cnt+' new';
+  $('pane').style.opacity=P(t,14,.4);type('ty5','Hi Maya, thanks for reaching out! A five-page site with ordering is very doable before March. Free for a quick call this week?',t,14.9,1.45)}
+ if(n==6){const sx=L(-400,2100,P(t,17.35,1.15,io));S('scan',{x:sx,o:t<18.6?1:0});const d=(t-17)/3,q=P(t,19.7,.3,inn);S('grid',{s:L(1.16,1,P(t,17,1))+.05*d+q*.5,r:L(-7,-3,d),b:20*q});
+  tiles.forEach(k=>{const cx=960+(k.x-4)*234,hit=17.35+(.32+.36*(cx/1920))*1.15,p=P(t,hit,.16),f=P(t,hit+.16+k.r*.2,.75,inn),e=P(t,17+k.r2*.25,.35);
+   k.d.style.background=k.good?`rgb(${L(42,187,p)},${L(40,247,p)},${L(36,208,p)})`:`rgb(${L(42,225,p)},${L(40,75,p)},${L(36,95,p)})`;S(k.d,k.good?{s:e*(1+.1*Math.sin(p*3.14)),o:e}:{s:e*L(1,.75,f),y:900*f,r:(k.r-.5)*110*f,o:e*(1-f)})});
+  $('veil').style.opacity=P(t,18.3,.4)*(1-q);W('h6',t,18.45,.1,19.65);W('h6b',t,18.95,.06,19.65)}
+ if(n==7){const q=P(t,22.7,.3,inn);S('hubl',{s:P(t,20,.5,back)*(1+.06*Math.max(0,1-((t*2)%1)*3))});ch.forEach((c,i)=>{const a=20.3+i*.07,p=P(t,a,.55,back);c.p.style.strokeDashoffset=c.len*(1-P(t,a-.1,.5));S(c.d,{x:L(960,c.x,p),y:L(430,c.y,p)+7*Math.sin(t*2.2+i*1.7),s:cl(p,0,1.1),o:cl(p*2)});
+   const f=((t-20.9+i*.13)*1.15)%1,pt=c.p.getPointAtLength(c.len*io(cl(f)));c.o.setAttribute('cx',pt.x);c.o.setAttribute('cy',pt.y);c.o.style.opacity=t>21&&f>0?Math.sin(cl(f)*3.14):0});
+  S('hub',{s:L(1.1,1,P(t,20,1.2))+.02*(t-20)+q*1.6,b:22*q,o:1-q});$('hub').style.transformOrigin='960px 430px';W('h7',t,20.6,.08,22.6)}
+ if(n==8){const i=cl(Math.floor((t-23)*2),0,5),u=(t-23)*2-i,f=flash[i];$('s8').style.background=`var(${f[1]})`;$('h8').textContent=f[0];$('h8').style.color=i==5?'#fef08a':'#171614';const p=out(cl(u*2.2));S('h8',{x:(i%2?-1:1)*L(260,0,p)-(i%2?-1:1)*18*u,s:L(1.12,1,p)+.02*u,b:26*(1-p)})}
+ if(n==9){W('h9',t,26.03,.12);const m=P(t,27.9,.8,io);$('h9').style.transform=`translateY(${-190*m}px) scale(${L(1,.82,m)+.004*(t-26)})`;S('end',{y:L(60,0,P(t,28.15,.7)),o:P(t,28.15,.5),b:14*(1-P(t,28.15,.6))});S('cta',{y:L(50,0,P(t,28.55,.7)),s:L(.85,1,P(t,28.55,.6,back)),o:P(t,28.55,.3)})}
+};</script></body></html>
