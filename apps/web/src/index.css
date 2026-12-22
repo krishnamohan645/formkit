@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #faf9f6;
+  --paper: #ffffff;
+  --soft: #f3f1ec;
+  --ink: #171614;
+  --muted: #5d5b55;
+  --dim: #8c8980;
+  --line: #e7e4dc;
+  --line-2: #d6d2c7;
+  --butter: #fef08a;
+  --mint: #bbf7d0;
+  --sky: #bae6fd;
+  --lav: #e9d5ff;
+  --peach: #fed7aa;
+  --rose: #fecdd3;
+  --ok: #15803d;
+  --bad: #be123c;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme {
+  --font-sans: "Instrument Sans", system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Align Tailwind slate & indigo utilities cleanly to warm editorial palette */
+  --color-slate-50: #faf9f6;
+  --color-slate-100: #f3f1ec;
+  --color-slate-200: #e7e4dc;
+  --color-slate-300: #d6d2c7;
+  --color-slate-400: #8c8980;
+  --color-slate-500: #5d5b55;
+  --color-slate-600: #4a4842;
+  --color-slate-700: #36342f;
+  --color-slate-800: #262522;
+  --color-slate-900: #1c1b18;
+  --color-slate-950: #171614;
+
+  --color-indigo-50: #eef4ff;
+  --color-indigo-100: #dbeafe;
+  --color-indigo-200: #bfdbfe;
+  --color-indigo-600: #171614;
+  --color-indigo-700: #171614;
+  --color-indigo-800: #262522;
+  --color-indigo-900: #171614;
+  --color-indigo-950: #171614;
+
+  --color-emerald-600: #15803d;
+  --color-emerald-700: #166534;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  h1, h2, h3, h4 {
+    letter-spacing: -0.03em;
+  }
+  code, pre {
+    font-family: var(--font-mono);
+  }
+}
+
+.gk-serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.gk-hl {
+  position: relative;
+  display: inline-block;
+  z-index: 1;
+  padding: 0 5px;
+}
+
+.gk-hl::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.06em;
+  height: 0.36em;
+  border-radius: 6px;
+  z-index: -1;
+  transform: rotate(-0.8deg);
+  transition: height 0.3s var(--ease);
+}
+
+.gk-hl-butter::before { background: var(--butter); }
+.gk-hl-mint::before { background: var(--mint); }
+.gk-hl-sky::before { background: var(--sky); }
+.gk-hl-lav::before { background: var(--lav); }
+.gk-hl:hover::before { height: 0.54em; }
+
+.gk-shell {
+  max-width: 1180px;
+  margin: 0 auto;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.gk-row {
+  border-bottom: 1px solid var(--line);
+}
+
+.gk-btn-dark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 14px;
+  border: 1px solid transparent;
+  box-shadow: 0 6px 0 -2px rgba(23, 22, 20, 0.14);
+  transition: transform 0.22s var(--ease), background 0.22s, box-shadow 0.22s;
+}
+
+.gk-btn-dark:hover {
+  transform: translateY(-2px);
+  background: #2c2a26;
+  box-shadow: 0 12px 24px -10px rgba(23, 22, 20, 0.32);
+}
+
+.gk-btn-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+  font-weight: 600;
+  font-size: 14px;
+  transition: border-color 0.22s, transform 0.22s var(--ease), background 0.22s;
+}
+
+.gk-btn-line:hover {
+  border-color: var(--ink);
+  background: var(--soft);
+  transform: translateY(-2px);
+}
+
+@keyframes gk-marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+.gk-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: gk-marquee 30s linear infinite;
+}
+
+.gk-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@keyframes gk-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.gk-pop-in {
+  animation: gk-pop-in 0.35s var(--ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gk-marquee-track { animation: none; }
+  .gk-pop-in { animation: none; }
+}

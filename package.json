@@ -1,0 +1,16 @@
+{
+  "name": "getformkit",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Edge-first AI-protected form backend with signed webhooks, observability, and agency workspaces.",
+  "packageManager": "pnpm@12.5.1",
+  "scripts": {
+    "dev:api": "pnpm --filter @getformkit/api dev",
+    "dev:web": "pnpm --filter @getformkit/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "db:generate": "pnpm --filter @getformkit/db generate",
+    "test": "pnpm -r test",
+    "smoke": "node scripts/smoke-test.mjs"
+  }
+}

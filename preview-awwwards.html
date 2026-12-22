@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GetFormKit — Forms Everyone Loves (Attio × Tally Edition)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.2/anime.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #faf9f6;
+      --paper: #ffffff;
+      --soft: #f3f1ec;
+      --ink: #171614;
+      --muted: #5d5b55;
+      --dim: #8c8980;
+      --line: #e7e4dc;
+      --line-2: #d6d2c7;
+      --cobalt: #1d4ed8;
+      --butter: #fef08a;
+      --mint: #bbf7d0;
+      --sky: #bae6fd;
+      --lav: #e9d5ff;
+      --peach: #fed7aa;
+      --rose: #fecdd3;
+      --ok: #15803d;
+      --bad: #be123c;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg); color: var(--ink);
+      font-family: "Instrument Sans", system-ui, sans-serif;
+      font-size: 15px; line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .serif { font-family: "Newsreader", Georgia, serif; font-style: italic; font-weight: 400; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+
+    /* Friendly highlighter marker stroke (Tally / Notion warmth) */
+    .hl {
+      position: relative; display: inline-block; z-index: 1; padding: 0 6px;
+    }
+    .hl::before {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0.06em; height: 0.38em;
+      border-radius: 6px; z-index: -1; transform: rotate(-0.8deg);
+      transition: height 0.35s var(--ease);
+    }
+    .hl-butter::before { background: var(--butter); }
+    .hl-mint::before { background: var(--mint); }
+    .hl-sky::before { background: var(--sky); }
+    .hl-lav::before { background: var(--lav); }
+    .hl:hover::before { height: 0.56em; }
+
+    #progress { position: fixed; top: 0; left: 0; height: 3px; width: 0%; z-index: 100; background: var(--ink); }
+
+    /* Top Announcement */
+    .announce {
+      background: var(--ink); color: #f6f4ef; font-size: 12.5px;
+      padding: 9px 16px; display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .announce a { color: var(--butter); text-decoration: none; font-weight: 600; border-bottom: 1px solid rgba(254,240,138,0.5); }
+
+    /* Editorial Architectural Shell */
+    header {
+      position: sticky; top: 0; z-index: 80;
+      background: rgba(250,249,246,0.9); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav {
+      max-width: 1180px; margin: 0 auto; height: 62px; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--ink); font-weight: 700; font-size: 17px; letter-spacing: -0.025em; }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 8px; background: var(--ink); color: var(--butter);
+      display: grid; place-items: center; transform: rotate(-3deg); transition: transform 0.3s var(--ease);
+    }
+    .brand:hover .brand-mark { transform: rotate(4deg) scale(1.06); }
+    .nav-links { display: flex; gap: 6px; }
+    .nav-links a {
+      text-decoration: none; color: var(--muted); font-size: 13.5px; font-weight: 500;
+      padding: 7px 14px; border-radius: 999px; transition: all 0.2s;
+    }
+    .nav-links a:hover { color: var(--ink); background: var(--soft); }
+    @media (max-width: 760px) { .nav-links { display: none; } }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: 42px; padding: 0 20px; border-radius: 10px;
+      font: 600 14px "Instrument Sans", sans-serif; text-decoration: none;
+      cursor: pointer; border: 1px solid transparent; transition: all 0.22s var(--ease);
+    }
+    .btn-dark { background: var(--ink); color: #fff; box-shadow: 0 6px 0 -2px rgba(23,22,20,0.16); }
+    .btn-dark:hover { transform: translateY(-2px); background: #2c2a26; box-shadow: 0 12px 24px -10px rgba(23,22,20,0.35); }
+    .btn-line { background: #fff; color: var(--ink); border-color: var(--line-2); }
+    .btn-line:hover { border-color: var(--ink); transform: translateY(-2px); }
+    .btn-sm { height: 35px; padding: 0 14px; font-size: 13px; border-radius: 8px; }
+
+    .shell { max-width: 1180px; margin: 0 auto; border-left: 1px solid var(--line); border-right: 1px solid var(--line); background: var(--paper); }
+    .row { border-bottom: 1px solid var(--line); }
+
+    /* HERO WITH AUDIENCE SWITCHER */
+    .hero { padding: 68px 36px 48px; }
+    @media (max-width: 760px) { .hero { padding: 44px 18px 32px; } }
+    .mode-switch {
+      display: inline-flex; padding: 4px; border-radius: 999px;
+      background: var(--soft); border: 1px solid var(--line); margin-bottom: 24px;
+    }
+    .mode-btn {
+      border: 0; background: transparent; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 16px; border-radius: 999px;
+      font: 600 12.5px "Instrument Sans", sans-serif; color: var(--muted);
+      transition: all 0.25s var(--ease);
+    }
+    .mode-btn.active { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+
+    .hero-head { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 36px; align-items: end; }
+    @media (max-width: 860px) { .hero-head { grid-template-columns: 1fr; gap: 22px; } }
+    h1 { font-size: clamp(42px, 5.8vw, 70px); font-weight: 700; line-height: 1.03; letter-spacing: -0.04em; }
+    .hero-copy p { font-size: 16.5px; color: var(--muted); line-height: 1.6; }
+    .hero-ctas { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .hero-meta { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--dim); }
+    .hero-meta span { display: inline-flex; align-items: center; gap: 5px; }
+
+    /* Tactile Sticker Chips around Product Stage */
+    .stage-wrap {
+      margin-top: 44px; padding: 24px; border-radius: 16px; position: relative;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(254,240,138,0.42), transparent 40%),
+        radial-gradient(circle at 88% 82%, rgba(186,230,253,0.48), transparent 42%),
+        var(--soft);
+      border: 1px solid var(--line);
+    }
+    @media (max-width: 760px) { .stage-wrap { padding: 12px; } }
+    .app-win {
+      border-radius: 12px; background: #fff; border: 1px solid var(--line-2);
+      overflow: hidden; box-shadow: 0 28px 60px -30px rgba(23,22,20,0.22);
+    }
+    .win-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px; border-bottom: 1px solid var(--line); background: #faf9f6;
+      font-size: 12px; color: var(--muted);
+    }
+    .win-dots { display: flex; gap: 6px; }
+    .win-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line-2); }
+    .win-dots i:nth-child(1) { background: #fda4af; }
+    .win-dots i:nth-child(2) { background: #fde68a; }
+    .win-dots i:nth-child(3) { background: #86efac; }
+
+    /* Interactive App Body (Everyone Mode vs Developer Mode) */
+    .everyone-grid { display: grid; grid-template-columns: 190px 280px 1fr; min-height: 360px; }
+    @media (max-width: 920px) { .everyone-grid { grid-template-columns: 1fr; } .win-side { display: none; } .lead-list { border-right: 0 !important; border-bottom: 1px solid var(--line); } }
+    .win-side { border-right: 1px solid var(--line); background: #fcfbf8; padding: 14px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+    .s-item { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-radius: 7px; color: var(--muted); }
+    .s-item.on { background: var(--ink); color: #fff; font-weight: 600; }
+    .s-item .l { display: inline-flex; align-items: center; gap: 8px; }
+    .lead-list { border-right: 1px solid var(--line); }
+    .lead { padding: 14px 16px; border-bottom: 1px solid var(--line); cursor: pointer; transition: background 0.15s; }
+    .lead:hover { background: #faf9f6; }
+    .lead.sel { background: #fefce8; box-shadow: inset 3px 0 0 var(--ink); }
+    .lead-h { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .ava { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line-2); }
+    .chip { font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+    .c-mint { background: var(--mint); color: var(--ok); }
+    .c-sky { background: var(--sky); color: #0369a1; }
+    .c-rose { background: var(--rose); color: var(--bad); }
+    .c-butter { background: var(--butter); color: #854d0e; }
+    .c-lav { background: var(--lav); color: #6b21a8; }
+
+    .detail { padding: 24px 26px; display: flex; flex-direction: column; gap: 14px; }
+    .reply-card { border: 1px solid var(--line); border-radius: 10px; background: #faf9f6; padding: 14px 16px; font-size: 13px; }
+
+    .dev-grid { display: grid; grid-template-columns: 1fr 1fr; min-height: 360px; }
+    @media (max-width: 860px) { .dev-grid { grid-template-columns: 1fr; } }
+    .dev-pane { padding: 26px; border-right: 1px solid var(--line); }
+    .dev-pane:last-child { border-right: 0; background: #faf9f6; }
+    pre.code {
+      border-radius: 10px; border: 1px solid var(--line); background: #171614; color: #f6f4ef;
+      padding: 18px; font-size: 12.2px; line-height: 1.75; overflow-x: auto;
+    }
+
+    /* LOGO MARQUEE */
+    .logos { padding: 26px 0; overflow: hidden; background: #fff; }
+    .logo-track { display: flex; width: max-content; gap: 44px; align-items: center; animation: slide 28s linear infinite; }
+    .logo-track:hover { animation-play-state: paused; }
+    @keyframes slide { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    .lg { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; color: var(--muted); white-space: nowrap; }
+    .lg img { width: 18px; height: 18px; }
+
+    /* SECTIONS */
+    .sec { padding: 76px 36px; }
+    @media (max-width: 760px) { .sec { padding: 52px 18px; } }
+    .kicker { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+    h2 { margin-top: 10px; font-size: clamp(30px, 4vw, 46px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.07; max-width: 700px; }
+
+    /* 3-COLUMN FRIENDLY PASTEL FEATURE STRIP */
+    .trio { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
+    @media (max-width: 820px) { .trio { grid-template-columns: 1fr; } }
+    .trio-col { padding: 34px 30px; border-right: 1px solid var(--line); transition: background 0.25s; }
+    .trio-col:last-child { border-right: 0; }
+    .trio-col:hover { background: #faf9f6; }
+    @media (max-width: 820px) { .trio-col { border-right: 0; border-bottom: 1px solid var(--line); } }
+    .sticker-ico {
+      width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+      border: 1px solid rgba(23,22,20,0.08); margin-bottom: 18px;
+      transition: transform 0.3s var(--ease);
+    }
+    .trio-col:hover .sticker-ico { transform: rotate(-6deg) scale(1.08); }
+    .trio-col h3 { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+    .trio-col p { margin-top: 8px; font-size: 14px; color: var(--muted); }
+
+    /* EDITORIAL PHOTO SPREAD */
+    .photo-row { display: grid; grid-template-columns: 1fr 1fr; }
+    @media (max-width: 860px) { .photo-row { grid-template-columns: 1fr; } }
+    .photo-cell { overflow: hidden; min-height: 360px; position: relative; background: var(--soft); }
+    .photo-cell img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.8s var(--ease); }
+    .photo-cell:hover img { transform: scale(1.04); }
+    .photo-note {
+      position: absolute; bottom: 16px; left: 16px; right: 16px;
+      background: rgba(255,255,255,0.94); border: 1px solid var(--line);
+      border-radius: 10px; padding: 12px 15px; font-size: 13px;
+    }
+    .copy-cell { padding: 48px 40px; border-left: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+    @media (max-width: 860px) { .copy-cell { border-left: 0; padding: 36px 20px; } }
+
+    /* CALCULATOR */
+    .calc-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; border-top: 1px solid var(--line); }
+    @media (max-width: 820px) { .calc-grid { grid-template-columns: 1fr; } }
+    .c-left { padding: 36px; border-right: 1px solid var(--line); }
+    .c-right { padding: 36px; background: #fefce8; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+    @media (max-width: 820px) { .c-left { border-right: 0; border-bottom: 1px solid var(--line); } }
+    input[type="range"] { width: 100%; accent-color: var(--ink); cursor: pointer; margin-top: 8px; }
+    .b-line { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid rgba(23,22,20,0.12); }
+
+    /* LEDGER COMPARISON */
+    .tbl-wrap { overflow-x: auto; border-top: 1px solid var(--line); }
+    table { width: 100%; border-collapse: collapse; min-width: 660px; font-size: 13.5px; }
+    th, td { padding: 13px 24px; text-align: left; border-bottom: 1px solid var(--line); }
+    thead th { background: var(--soft); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+
+    /* PRICING */
+    .p-grid { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
+    @media (max-width: 960px) { .p-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .p-grid { grid-template-columns: 1fr; } }
+    .p-col { padding: 34px 26px; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+    .p-col:last-child { border-right: 0; }
+    .p-col.feat { background: var(--ink); color: #fff; }
+    .p-col.feat .p-sub, .p-col.feat li { color: #c9c6be; }
+    .p-amt { font-size: 38px; font-weight: 700; letter-spacing: -0.04em; margin: 10px 0 4px; }
+    .p-sub { font-size: 12.5px; color: var(--muted); }
+    .p-col ul { list-style: none; margin: 22px 0 26px; display: flex; flex-direction: column; gap: 9px; font-size: 13px; color: #3c3a35; flex: 1; }
+    .p-col ul li::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+    .p-col.feat ul li::before { color: var(--butter); }
+
+    /* FAQ */
+    .faq-item { border-top: 1px solid var(--line); }
+    .faq-btn {
+      width: 100%; padding: 20px 36px; display: flex; justify-content: space-between; align-items: center;
+      border: 0; background: transparent; cursor: pointer; text-align: left;
+      font: 600 15px "Instrument Sans", sans-serif; color: var(--ink);
+    }
+    .faq-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s var(--ease); }
+    .faq-body > div { overflow: hidden; }
+    .faq-body p { padding: 0 36px 20px; font-size: 14px; color: var(--muted); max-width: 740px; }
+    .faq-item.open .faq-body { grid-template-rows: 1fr; }
+    .faq-item.open .chev { transform: rotate(180deg); }
+    .chev { transition: transform 0.3s var(--ease); }
+
+    .a-rev { opacity: 0; }
+    footer { padding: 36px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div id="progress"></div>
+
+  <div class="announce">
+    <span><strong>GetFormKit 1.0</strong> — The friendly alternative to Web3Forms, built by Venizor.</span>
+    <a href="#compare">Compare features →</a>
+  </div>
+
+  <header>
+    <div class="nav">
+      <a href="#" class="brand"><span class="brand-mark"><i data-lucide="layers" style="width:15px;height:15px;"></i></span>GetFormKit</a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#savings">Calculator</a>
+        <a href="#compare">Compare</a>
+        <a href="#pricing">Pricing</a>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a href="#pricing" class="btn btn-line btn-sm">Sign in</a>
+        <a href="#pricing" class="btn btn-dark btn-sm">Start free</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <!-- HERO WITH LIVE AUDIENCE SWITCHER -->
+    <section class="row hero">
+      <div class="mode-switch" role="tablist" aria-label="Choose your view">
+        <button class="mode-btn active" data-mode="everyone"><i data-lucide="smile" style="width:14px;height:14px;"></i>For Everyone</button>
+        <button class="mode-btn" data-mode="dev"><i data-lucide="code-2" style="width:14px;height:14px;"></i>For Developers</button>
+      </div>
+
+      <div class="hero-head">
+        <h1 id="hero-h1">
+          The <span class="serif hl hl-butter">simplest</span> way to<br />get messages from<br />your website.
+        </h1>
+        <div class="hero-copy">
+          <p id="hero-p">
+            Make a form in 60 seconds—no coding, no ugly CAPTCHA puzzles, and no surprise add-on fees.
+            Real customer inquiries land right in your inbox.
+          </p>
+          <div class="hero-ctas">
+            <a href="#pricing" class="btn btn-dark">Start free — 500/mo <i data-lucide="arrow-right" style="width:15px;height:15px;"></i></a>
+            <a href="#compare" class="btn btn-line">Compare vs Web3Forms</a>
+          </div>
+          <div class="hero-meta">
+            <span><i data-lucide="check" style="width:14px;height:14px;color:var(--ok);"></i> No credit card</span>
+            <span><i data-lucide="check" style="width:14px;height:14px;color:var(--ok);"></i> 60-second setup</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRODUCT STAGE (Morphs smoothly when toggling Everyone / Developers!) -->
+      <div class="stage-wrap">
+        <div class="app-win">
+          <div class="win-bar">
+            <div class="win-dots"><i></i><i></i><i></i></div>
+            <span id="win-title" style="font-weight:600;color:var(--ink);">GetFormKit Workspace — Live Inbox</span>
+            <span class="chip c-mint">Spam-free</span>
+          </div>
+
+          <!-- EVERYONE VIEW -->
+          <div id="view-everyone" class="everyone-grid">
+            <aside class="win-side">
+              <div class="s-item on"><span class="l"><i data-lucide="inbox" style="width:14px;height:14px;"></i>Inbox</span><span>3</span></div>
+              <div class="s-item"><span class="l"><i data-lucide="shield-ban" style="width:14px;height:14px;"></i>Spam stopped</span><span>89</span></div>
+              <div class="s-item"><span class="l"><i data-lucide="layout-template" style="width:14px;height:14px;"></i>Form Builder</span><span>6</span></div>
+              <div class="s-item"><span class="l"><i data-lucide="users" style="width:14px;height:14px;"></i>Client Links</span><span>4</span></div>
+            </aside>
+            <div class="lead-list" id="lead-list"></div>
+            <div class="detail" id="lead-detail"></div>
+          </div>
+
+          <!-- DEVELOPER VIEW -->
+          <div id="view-dev" class="dev-grid" style="display:none;">
+            <div class="dev-pane">
+              <span class="chip c-sky">Drop-in Web3Forms compatible</span>
+              <h3 style="margin-top:10px;font-size:19px;">Keep every field. Change one URL.</h3>
+              <p style="font-size:13.5px;color:var(--muted);margin:6px 0 14px;">Supports Turnstile, reCAPTCHA v3, hCaptcha, multiple recipients, CC, and <code>{{field}}</code> variables.</p>
+              <pre class="code mono">- &lt;form action="https://api.web3forms.com/submit" method="POST"&gt;
++ &lt;form action="https://api.getformkit.com/submit" method="POST"&gt;
+    &lt;input type="hidden" name="access_key" value="YOUR_KEY" /&gt;
+    &lt;input type="hidden" name="subject" value="Lead: {{name}}" /&gt;
+    &lt;input type="checkbox" name="botcheck" style="display:none" /&gt;
+  &lt;/form&gt;</pre>
+            </div>
+            <div class="dev-pane">
+              <span class="chip c-lav">Edge API · Cloudflare Workers + D1 + R2</span>
+              <h3 style="margin-top:10px;font-size:19px;">Zero duplicates. Full replay.</h3>
+              <p style="font-size:13.5px;color:var(--muted);margin:6px 0 14px;">Built-in Idempotency-Key, HMAC-SHA256 webhook signatures, Resend → Postmark failover, and SSRF protection.</p>
+              <pre class="code mono">{
+  "success": true,
+  "deduplicated": false,
+  "spamScore": 3,
+  "emailProvider": "resend",
+  "webhook": "200 OK · v1=7c4a…e90b"
+}</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REAL BRAND LOGOS MARQUEE -->
+    <section class="row logos">
+      <div class="logo-track" id="logo-track">
+        <span class="lg"><img src="https://cdn.simpleicons.org/wordpress/21759B" alt="" />WordPress</span>
+        <span class="lg"><img src="https://cdn.simpleicons.org/wix/171614" alt="" />Wix</span>
+        <span class="lg"><img src="https://cdn.simpleicons.org/shopify/7AB55C" alt="" />Shopify</span>
+        <span class="lg"><img src="https://cdn.simpleicons.org/webflow/146EF5" alt="" />Webflow</span>
+        <span class="lg"><img src="https://cdn.simpleicons.org/framer/171614" alt="" />Framer</span>
+        <span class="lg"><img src="https://cdn.simpleicons.org/html5/E34F26" alt="" />HTML5</span>
+        <span class="lg"><img src="https://cdn.simpleicons.org/react/0088CC" alt="" />React</span>
+        <span class="lg"><img src="https://cdn.simpleicons.org/nextdotjs/171614" alt="" />Next.js</span>
+        <span class="lg"><img src="https://cdn.simpleicons.org/astro/FF5D01" alt="" />Astro</span>
+        <span class="lg"><img src="https://cdn.simpleicons.org/slack/4A154B" alt="" />Slack</span>
+        <span class="lg"><img src="https://cdn.simpleicons.org/discord/5865F2" alt="" />Discord</span>
+        <span class="lg"><img src="https://cdn.simpleicons.org/telegram/26A5E4" alt="" />Telegram</span>
+        <span class="lg"><img src="https://cdn.simpleicons.org/cloudflare/F38020" alt="" />Cloudflare</span>
+      </div>
+    </section>
+
+    <!-- PASTEL FEATURE TRIO -->
+    <section class="row" id="features">
+      <div class="sec a-rev">
+        <div class="kicker">Why people love switching</div>
+        <h2>Everything you actually need, <span class="serif hl hl-mint">built right in.</span></h2>
+      </div>
+      <div class="trio a-rev">
+        <div class="trio-col">
+          <div class="sticker-ico" style="background:var(--butter);"><i data-lucide="wand-2" style="width:20px;height:20px;"></i></div>
+          <h3>No-code visual builder</h3>
+          <p>Start with a template, edit fields like a doc, and share a direct link—works even if you don't have a website yet.</p>
+        </div>
+        <div class="trio-col">
+          <div class="sticker-ico" style="background:var(--mint);"><i data-lucide="shield-check" style="width:20px;height:20px;"></i></div>
+          <h3>Stops junk automatically</h3>
+          <p>Our smart spam shield blocks bots and fake promos across our network without forcing visitors to click traffic lights.</p>
+        </div>
+        <div class="trio-col">
+          <div class="sticker-ico" style="background:var(--sky);"><i data-lucide="sparkles" style="width:20px;height:20px;"></i></div>
+          <h3>AI summary &amp; reply drafts</h3>
+          <p>Spot hot sales leads instantly, read a one-line summary, and copy a polite reply draft in one click.</p>
+        </div>
+      </div>
+      <div class="trio a-rev">
+        <div class="trio-col">
+          <div class="sticker-ico" style="background:var(--lav);"><i data-lucide="users" style="width:20px;height:20px;"></i></div>
+          <h3>Private client portals</h3>
+          <p>Give every agency client their own clean, shareable inbox link—no passwords shared and no extra $9/mo fee.</p>
+        </div>
+        <div class="trio-col">
+          <div class="sticker-ico" style="background:var(--peach);"><i data-lucide="mail-check" style="width:20px;height:20px;"></i></div>
+          <h3>Backup email delivery</h3>
+          <p>If the main email sender ever hiccups, our backup provider steps in automatically so you never miss an inquiry.</p>
+        </div>
+        <div class="trio-col">
+          <div class="sticker-ico" style="background:var(--rose);"><i data-lucide="copy-check" style="width:20px;height:20px;"></i></div>
+          <h3>Zero duplicate messages</h3>
+          <p>If a customer double-clicks "Send" on slow mobile internet, we neatly save it just once—and track every delivery step.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- WARM EDITORIAL PHOTO SPREAD -->
+    <section class="row photo-row a-rev">
+      <div class="photo-cell">
+        <img src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1200&q=80" alt="Team collaborating" loading="lazy" />
+        <div class="photo-note"><strong>Built for both solo founders &amp; agencies.</strong> Share clean portals with clients without extra per-site fees.</div>
+      </div>
+      <div class="copy-cell">
+        <div class="kicker">Privacy First</div>
+        <h2 style="font-size:clamp(28px,3.2vw,38px);">Your leads stay <span class="serif hl hl-sky">yours alone.</span></h2>
+        <p style="font-size:15px;color:var(--muted);">We never sell or share your customers' contact details. Behind the scenes, anonymous scrambled codes help block repeat spammers across the network while keeping every real message strictly private to your workspace.</p>
+        <div style="margin-top:8px;"><a href="#pricing" class="btn btn-dark">Create your free form →</a></div>
+      </div>
+    </section>
+
+    <!-- HONEST SAVINGS CALCULATOR -->
+    <section class="row" id="savings">
+      <div class="sec a-rev">
+        <div class="kicker">Cost Calculator</div>
+        <h2>Stop paying surprise <span class="serif hl hl-butter">add-on fees.</span></h2>
+      </div>
+      <div class="calc-grid a-rev">
+        <div class="c-left">
+          <label style="display:flex;justify-content:space-between;font-weight:600;font-size:14px;"><span>Team members</span><strong id="v-s">6 seats</strong></label>
+          <input type="range" id="r-s" min="1" max="20" value="6" />
+          <label style="display:flex;justify-content:space-between;font-weight:600;font-size:14px;margin-top:24px;"><span>File upload storage</span><strong id="v-g">20 GB</strong></label>
+          <input type="range" id="r-g" min="0" max="50" step="5" value="20" />
+          <label style="display:flex;align-items:center;gap:10px;margin-top:22px;font-size:14px;cursor:pointer;">
+            <input type="checkbox" id="r-w" checked style="width:16px;height:16px;accent-color:var(--ink);" />
+            <span>Remove branding / White-label <span style="color:var(--muted);">(+$9/mo on Web3Forms)</span></span>
+          </label>
+        </div>
+        <div class="c-right">
+          <div class="b-line"><span style="color:var(--muted);">Web3Forms Pro + add-ons</span><strong id="o-w3f" class="mono" style="font-size:22px;color:var(--bad);">$42/mo</strong></div>
+          <div class="b-line"><span style="font-weight:700;">GetFormKit all-inclusive</span><strong id="o-gfk" class="mono" style="font-size:22px;color:var(--ok);">$47/mo</strong></div>
+          <p id="o-note" style="font-size:13px;color:var(--muted);">Flat, honest pricing—white-label portals &amp; team seats included.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMPARISON TABLE -->
+    <section class="row" id="compare">
+      <div class="sec a-rev">
+        <div class="kicker">Side by Side</div>
+        <h2>GetFormKit vs <span class="serif">Web3Forms.</span></h2>
+      </div>
+      <div class="tbl-wrap a-rev">
+        <table>
+          <thead><tr><th>Feature</th><th>Web3Forms</th><th>GetFormKit</th></tr></thead>
+          <tbody>
+            <tr><td>Free messages / month</td><td>250</td><td><strong>500</strong></td></tr>
+            <tr><td>Free message history</td><td>30 days</td><td><strong>90 days</strong></td></tr>
+            <tr><td>Invisible spam protection (Turnstile)</td><td>Paid only</td><td style="color:var(--ok);font-weight:600;">✓ Free</td></tr>
+            <tr><td>reCAPTCHA v3 &amp; hCaptcha</td><td>Paid / Free</td><td style="color:var(--ok);font-weight:600;">✓ Both supported</td></tr>
+            <tr><td>No-code visual builder &amp; hosted link</td><td>—</td><td style="color:var(--ok);font-weight:600;">✓ Included</td></tr>
+            <tr><td>Multiple emails, CC &amp; <code>{{name}}</code> subjects</td><td>Paid</td><td style="color:var(--ok);font-weight:600;">✓ Included</td></tr>
+            <tr><td>AI lead summary &amp; reply drafts</td><td>—</td><td style="color:var(--ok);font-weight:600;">✓ Included</td></tr>
+            <tr><td>1-click webhook replay</td><td>—</td><td style="color:var(--ok);font-weight:600;">✓ Included</td></tr>
+            <tr><td>White-label / remove branding</td><td>+$9/mo add-on</td><td style="color:var(--ok);font-weight:600;">✓ Included on Agency</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PRICING -->
+    <section class="row" id="pricing">
+      <div class="sec a-rev">
+        <div class="kicker">Pricing</div>
+        <h2>Start free. Grow <span class="serif hl hl-lav">comfortably.</span></h2>
+      </div>
+      <div class="p-grid a-rev">
+        <div class="p-col"><div style="font-weight:700;">Free</div><div class="p-amt">$0</div><div class="p-sub">Forever free</div><ul><li>500 messages/mo</li><li>90-day history &amp; CSV</li><li>Visual builder + link</li><li>Smart spam blocking</li></ul><a href="#" class="btn btn-line">Start free</a></div>
+        <div class="p-col"><div style="font-weight:700;">Pro</div><div class="p-amt">$12</div><div class="p-sub">/mo yearly ($15 monthly)</div><ul><li>15,000 messages/mo</li><li>2-year history + 10 GB</li><li>Auto-replies &amp; CC emails</li><li>10 webhooks + replay</li></ul><a href="#" class="btn btn-line">Choose Pro</a></div>
+        <div class="p-col feat"><div style="display:flex;justify-content:space-between;"><strong>AI Lead</strong><span class="chip c-butter">Popular</span></div><div class="p-amt">$23</div><div class="p-sub">/mo yearly ($29 monthly)</div><ul><li>25,000 messages/mo</li><li>AI urgency &amp; summary</li><li>1-click reply drafts</li><li>Slack, Discord, Telegram</li></ul><a href="#" class="btn" style="background:var(--butter);color:var(--ink);">Choose AI Lead →</a></div>
+        <div class="p-col"><div style="font-weight:700;">Agency</div><div class="p-amt">$47</div><div class="p-sub">/mo yearly ($59 monthly)</div><ul><li>50,000 messages/mo</li><li>White-label portals included</li><li>25 GB storage · 15 seats</li><li>24h priority support</li></ul><a href="#" class="btn btn-line">Choose Agency</a></div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="row a-rev">
+      <div class="sec" style="padding-bottom:28px;">
+        <div class="kicker">Questions</div>
+        <h2>Quick <span class="serif">answers.</span></h2>
+      </div>
+      <div class="faq-item open">
+        <button class="faq-btn">I'm not technical—can I really set this up? <i data-lucide="chevron-down" class="chev" style="width:17px;height:17px;"></i></button>
+        <div class="faq-body"><div><p>Yes. Pick a template, change the questions, and share a direct link—or paste one line into Wix, WordPress, Shopify, or Webflow.</p></div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-btn">I'm a developer—does my existing Web3Forms HTML work? <i data-lucide="chevron-down" class="chev" style="width:17px;height:17px;"></i></button>
+        <div class="faq-body"><div><p>Yes! Just swap the form action URL to api.getformkit.com/submit. All reserved fields (access_key, subject, from_name, redirect, botcheck) work identically.</p></div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-btn">Do you ever sell customer data? <i data-lucide="chevron-down" class="chev" style="width:17px;height:17px;"></i></button>
+        <div class="faq-body"><div><p>Never. Your leads belong strictly to your workspace. We only use one-way anonymous hashes to stop repeat spammers.</p></div></div>
+      </div>
+    </section>
+
+    <footer>
+      <span><strong>GetFormKit</strong> — A <a href="https://venizor.com" target="_blank" style="color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid var(--line-2);">Venizor</a> product</span>
+      <span>Attio × Tally Edition · Ready to port to apps/web</span>
+    </footer>
+  </div>
+
+  <script>
+    window.addEventListener("DOMContentLoaded", () => {
+      if (window.lucide) lucide.createIcons();
+
+      // Seamless marquee
+      const track = document.getElementById("logo-track");
+      track.innerHTML += track.innerHTML;
+
+      // Scroll progress
+      window.addEventListener("scroll", () => {
+        const h = document.documentElement.scrollHeight - window.innerHeight;
+        document.getElementById("progress").style.width = `${Math.min(100, (scrollY / Math.max(1, h)) * 100)}%`;
+      }, { passive: true });
+
+      // Anime.js subtle weighted scroll reveals
+      if (window.anime) {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((e) => {
+            if (!e.isIntersecting) return;
+            anime({ targets: e.target, translateY: [24, 0], opacity: [0, 1], duration: 750, easing: "cubicBezier(0.22, 1, 0.36, 1)" });
+            io.unobserve(e.target);
+          });
+        }, { threshold: 0.1 });
+        document.querySelectorAll(".a-rev").forEach((el) => io.observe(el));
+      } else {
+        document.querySelectorAll(".a-rev").forEach((el) => (el.style.opacity = "1"));
+      }
+
+      // Hero Audience Toggle (For Everyone <-> For Developers)
+      const heroCopy = {
+        everyone: {
+          h1: `The <span class="serif hl hl-butter">simplest</span> way to<br />get messages from<br />your website.`,
+          p: "Make a form in 60 seconds—no coding, no ugly CAPTCHA puzzles, and no surprise add-on fees. Real customer inquiries land right in your inbox.",
+          winTitle: "GetFormKit Workspace — Live Inbox"
+        },
+        dev: {
+          h1: `Drop-in <span class="serif hl hl-sky">form API</span><br />built for zero<br />lost webhooks.`,
+          p: "Swap one URL from Web3Forms. Get Idempotency-Key deduplication, HMAC webhook replay, Resend→Postmark failover, and SSRF hardening out of the box.",
+          winTitle: "GetFormKit Edge API — Developer Mode"
+        }
+      };
+      document.querySelectorAll(".mode-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const m = btn.dataset.mode;
+          document.getElementById("hero-h1").innerHTML = heroCopy[m].h1;
+          document.getElementById("hero-p").textContent = heroCopy[m].p;
+          document.getElementById("win-title").textContent = heroCopy[m].winTitle;
+          document.getElementById("view-everyone").style.display = m === "everyone" ? "grid" : "none";
+          document.getElementById("view-dev").style.display = m === "dev" ? "grid" : "none";
+        });
+      });
+
+      // Interactive Inbox Leads
+      const leads = [
+        {
+          name: "Rohan Mehta", email: "rohan@pixelcraft.in", subject: "Moving 18 client sites over",
+          img: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=100&q=80",
+          chip: "Hot Lead · 9/10", cls: "c-mint",
+          summary: "Agency wants clean white-label client links without paying +$9/mo per add-on.",
+          draft: "Hi Rohan! Yes—just swap the form link and all 18 sites move over in minutes. Private client links are included on Agency."
+        },
+        {
+          name: "Elena Park", email: "elena@northstar.io", subject: "Question about webhook signatures",
+          img: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80",
+          chip: "Support", cls: "c-sky",
+          summary: "Asking which header carries the webhook signature for her backend.",
+          draft: "Hi Elena! Verify x-getformkit-signature (v1=...) using your whsec_ secret key."
+        },
+        {
+          name: "Promo Bot", email: "spam@mailinator.com", subject: "Buy cheap backlinks today!",
+          img: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80",
+          chip: "Blocked", cls: "c-rose",
+          summary: "Fake disposable email blocked automatically before reaching your inbox.",
+          draft: "No reply needed — stopped quietly by spam shield."
+        }
+      ];
+      let sel = 0;
+      const renderLeads = () => {
+        document.getElementById("lead-list").innerHTML = leads.map((l, i) => `
+          <div class="lead ${i === sel ? "sel" : ""}" data-i="${i}">
+            <div class="lead-h">
+              <span style="display:inline-flex;align-items:center;gap:8px;"><img class="ava" src="${l.img}" alt="" /><strong>${l.name}</strong></span>
+              <span class="chip ${l.cls}">${l.chip}</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${l.subject}</div>
+          </div>
+        `).join("");
+        const cur = leads[sel];
+        document.getElementById("lead-detail").innerHTML = `
+          <div style="display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px;">
+            <img src="${cur.img}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid var(--line-2);" alt="" />
+            <div><strong style="font-size:15.5px;">${cur.subject}</strong><p style="font-size:12px;color:var(--muted);">${cur.name} &lt;${cur.email}&gt;</p></div>
+          </div>
+          <p style="font-size:13.5px;"><strong>Quick summary:</strong> ${cur.summary}</p>
+          <div class="reply-card"><div style="font-size:11px;font-weight:700;color:var(--dim);margin-bottom:5px;text-transform:uppercase;">Ready-to-send reply</div>${cur.draft}</div>
+        `;
+        document.querySelectorAll(".lead").forEach((r) => r.addEventListener("click", () => { sel = Number(r.dataset.i); renderLeads(); }));
+      };
+      renderLeads();
+
+      // Calculator
+      const rs = document.getElementById("r-s"), rg = document.getElementById("r-g"), rw = document.getElementById("r-w");
+      const calc = () => {
+        const s = Number(rs.value), g = Number(rg.value), w = rw.checked;
+        document.getElementById("v-s").textContent = `${s} seat${s > 1 ? "s" : ""}`;
+        document.getElementById("v-g").textContent = `${g} GB`;
+        const w3f = 15 + Math.max(0, s - 3) * 5 + Math.ceil(Math.max(0, g - 5) / 10) * 3 + (w ? 9 : 0);
+        const gfk = s > 5 || w || g > 10 ? 47 : 12;
+        document.getElementById("o-w3f").textContent = `$${w3f}/mo`;
+        document.getElementById("o-gfk").textContent = `$${gfk}/mo`;
+        const d = w3f - gfk;
+        document.getElementById("o-note").textContent = d > 0 ? `You save $${d}/mo ($${d * 12}/year) with everything included.` : "Flat, honest pricing—white-label portals & team seats included.";
+      };
+      [rs, rg, rw].forEach((el) => el.addEventListener("input", calc));
+      calc();
+
+      // FAQ
+      document.querySelectorAll(".faq-btn").forEach((b) => b.addEventListener("click", () => b.parentElement.classList.toggle("open")));
+    });
+  </script>
+</body>
+</html>

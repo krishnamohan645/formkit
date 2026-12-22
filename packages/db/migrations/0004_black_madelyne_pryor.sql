@@ -1,0 +1,1 @@
+ALTER TABLE `forms` ADD `fields_json` text DEFAULT '[]' NOT NULL;
