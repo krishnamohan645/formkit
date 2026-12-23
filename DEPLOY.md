@@ -39,10 +39,17 @@ npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put EMAIL_FROM
 npx wrangler secret put TURNSTILE_SECRET_KEY
 npx wrangler secret put GEMINI_API_KEY
-npx wrangler secret put PADDLE_WEBHOOK_SECRET
-npx wrangler secret put PADDLE_PRICE_PRO
-npx wrangler secret put PADDLE_PRICE_AI
-npx wrangler secret put PADDLE_PRICE_AGENCY
+npx wrangler secret put SECRETS_ENCRYPTION_KEY   # long random string; back it up and never change it
+npx wrangler secret put DODO_API_KEY
+npx wrangler secret put DODO_WEBHOOK_KEY
+npx wrangler secret put DODO_ENVIRONMENT          # test_mode or live_mode
+npx wrangler secret put DODO_PRODUCT_PRO
+npx wrangler secret put DODO_PRODUCT_AI
+npx wrangler secret put DODO_PRODUCT_AGENCY
+npx wrangler secret put DODO_PRODUCT_PRO_YEARLY
+npx wrangler secret put DODO_PRODUCT_AI_YEARLY
+npx wrangler secret put DODO_PRODUCT_AGENCY_YEARLY
+npx wrangler secret put APP_URL                   # e.g. https://getformkit.com
 ```
 
 ## 5. Deploy the Edge API Worker
@@ -68,15 +75,12 @@ In your sending domain DNS (Cloudflare):
 * Add **DMARC** (`_dmarc.getformkit.com` → `v=DMARC1; p=quarantine; rua=mailto:abuse@getformkit.com`)
 * Create an inbox or email routing for **`abuse@getformkit.com`**
 
-## 8. Paddle Webhook Setup (Billing)
-1. In Paddle Dashboard → Developer Tools → Notifications, create a webhook endpoint:
-   * URL: `https://api.getformkit.com/webhooks/paddle`
-   * Events: `subscription.activated`, `subscription.updated`, `subscription.canceled`
-2. Store the signing secret via `npx wrangler secret put PADDLE_WEBHOOK_SECRET`.
-3. When opening Paddle Checkout from your frontend, pass:
-   ```json
-   "customData": { "workspaceId": "<workspace.id>" }
-   ```
+## 8. Dodo Payments Setup (Billing)
+Do this in **test mode** first, then repeat it in live mode with live keys, products and `DODO_ENVIRONMENT=live_mode`.
+1. Create six subscription products: Pro \$15/month and \$144/year, AI Lead \$29/month and \$276/year, Agency \$59/month and \$564/year. Store each product ID in the matching `DODO_PRODUCT_*` secret.
+2. Create an API key with write access and store it as `DODO_API_KEY`.
+3. Add a webhook for all `subscription.*` events with the URL `https://api.getformkit.com/webhooks/dodo`. Store its signing secret as `DODO_WEBHOOK_KEY`.
+4. Test each path: buy a plan, change plan, cancel in the portal, and use a declined card.
 
 ## 9. Cost & Upgrade Checkpoints
 * **Launch (0–1K users):** Cloudflare Free tier + Resend free (3,000 emails/mo) → **\$0/mo** (+ ~\$10–\$15/yr domain)

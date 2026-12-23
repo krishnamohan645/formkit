@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Copy, FileText, Search } from "lucide-react";
+import { INTEGRATION_DOC_PAGES } from "./integrationDocs.js";
 
-interface DocBlock {
+export interface DocBlock {
   id: string;
   heading: string;
   body: string;
   bullets?: string[];
+  steps?: string[];
   table?: { headers: string[]; rows: string[][] };
   tabs?: Array<{ label: string; code: string }>;
   codeLabel?: string;
   code?: string;
 }
 
-interface DocPage {
+export interface DocPage {
   id: string;
   group: string;
   title: string;
@@ -206,7 +208,7 @@ const DOC_PAGES: DocPage[] = [
       {
         id: "captcha-tokens",
         heading: "Supported CAPTCHA Fields",
-        body: "Pass any of the tokens below and set the corresponding secret key on your Cloudflare Worker.",
+        body: "Turn on Require a CAPTCHA in Forms → Settings, choose a provider, and save its secret key. Your page must then send the matching token below. If you self-host, you can also set the matching secret on your Cloudflare Worker.",
         table: {
           headers: ["Provider", "Field Name", "Worker Secret"],
           rows: [
@@ -216,8 +218,73 @@ const DOC_PAGES: DocPage[] = [
           ],
         },
       },
+      {
+        id: "form-filters",
+        heading: "Filters & Domain Lock",
+        body: "Set these per form in Forms → Settings.",
+        bullets: [
+          "Allowed domains: only those sites and their subdomains can submit. Requests that send no Origin or Referer header, such as server-side calls, are rejected while the list is in use.",
+          "Blocked keywords: matching submissions go to Spam.",
+          "Custom honeypot field: a hidden input that marks the submission as spam when filled in.",
+        ],
+      },
     ],
   },
+  {
+    id: "routing-rules",
+    group: "Customizations",
+    title: "Recipients, Rules & Retention",
+    summary: "Send leads to the right people, and control how long they are kept.",
+    blocks: [
+      {
+        id: "recipients",
+        heading: "Recipients and CC",
+        body: "Add extra recipients and CC addresses in Forms → Settings. Free forms have one recipient; Pro allows 5, AI Lead 10, and Agency 20.",
+      },
+      {
+        id: "if-then-rules",
+        heading: "If / Then Rules",
+        body: "Each rule checks one submitted field. Use the input's name attribute, or subject, email, or from_name. Matching ignores upper and lower case.",
+        table: {
+          headers: ["Action", "Result"],
+          rows: [
+            ["also email", "Sends the alert to another address too (Pro and up)"],
+            ["alert Slack / Discord", "That channel then receives only submissions that match one of its rules"],
+            ["mark urgent", "Sets urgency to 10/10"],
+            ["mark as spam", "Moves the submission to Spam and sends no alerts"],
+          ],
+        },
+      },
+      {
+        id: "retention",
+        heading: "Retention and Deletion",
+        body: "Set a number of days per form to delete submissions and their files earlier than your plan limit. You can also delete a single submission from the Inbox. Both are permanent.",
+      },
+    ],
+  },
+  {
+    id: "team-roles",
+    group: "Reference",
+    title: "Team Roles",
+    summary: "What each workspace role can do.",
+    blocks: [
+      {
+        id: "roles",
+        heading: "Roles",
+        body: "Invite people under Account & API. After accepting, they sign in with the invited address, verify it, and pick your workspace from the Workspace menu on the same page.",
+        table: {
+          headers: ["Role", "Access"],
+          rows: [
+            ["viewer", "Read submissions, forms, and analytics"],
+            ["editor", "Also manage leads, forms, and webhooks"],
+            ["admin", "Also delete forms and manage the team and API keys"],
+            ["owner", "Everything"],
+          ],
+        },
+      },
+    ],
+  },
+  ...INTEGRATION_DOC_PAGES,
   {
     id: "webhooks",
     group: "Developers",
@@ -252,8 +319,9 @@ const payload = \`\${ts}.\${rawBody}\`;
           rows: [
             ["GET / POST /v1/forms", "List or create forms"],
             ["PATCH / DELETE /v1/forms/:id", "Update settings/branding or delete"],
-            ["GET /v1/submissions", "List submissions (?formId=&status=&limit=)"],
+            ["GET /v1/submissions", "List submissions (?formId=&status=&q=&limit=&cursor=)"],
             ["PATCH /v1/submissions/:id", "Update status, starred, or internalNote"],
+            ["DELETE /v1/submissions/:id", "Permanently delete a submission and its files"],
             ["GET /v1/submissions/:id/timeline", "Audit lifecycle + SHA-256 hashes"],
             ["GET /v1/submissions/export", "Download CSV or JSON"],
             ["GET /v1/analytics/overview", "Totals, 14-day trend, countries, UTM, devices"],
@@ -267,12 +335,12 @@ const payload = \`\${ts}.\${rawBody}\`;
     id: "mcp-server",
     group: "Developers",
     title: "Remote MCP Server",
-    summary: "Connect Claude, Cursor, ChatGPT, and Antigravity directly to POST /mcp.",
+    summary: "Connect Claude, Cursor, the OpenAI API, and other MCP clients directly to POST /mcp.",
     blocks: [
       {
         id: "mcp-config",
         heading: "Quick Setup",
-        body: "Exposes 5 live JSON-RPC 2.0 tools: list_forms, create_form, list_submissions, update_submission, and get_analytics.",
+        body: "Exposes 5 live JSON-RPC 2.0 tools: list_forms, create_form, list_submissions, update_submission, and get_analytics. Create your key under Account & API → API Keys. For exact steps per tool, see Connect AI & Agents.",
         codeLabel: "mcp.json",
         code: `{
   "mcpServers": {
@@ -312,13 +380,25 @@ const payload = \`\${ts}.\${rawBody}\`;
   },
 ];
 
-export function DocsView() {
-  const [activeId, setActiveId] = useState(DOC_PAGES[1]!.id);
+interface DocsViewProps {
+  /** Opens the page containing this block and scrolls to it */
+  initialBlockId?: string | null;
+}
+
+export function DocsView({ initialBlockId }: DocsViewProps) {
+  const [activeId, setActiveId] = useState(
+    () =>
+      DOC_PAGES.find((p) => p.blocks.some((b) => b.id === initialBlockId))?.id ?? DOC_PAGES[1]!.id
+  );
   const [query, setQuery] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedPage, setCopiedPage] = useState(false);
   const [tabIdx, setTabIdx] = useState<Record<string, number>>({});
   const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (initialBlockId) document.getElementById(initialBlockId)?.scrollIntoView();
+  }, [initialBlockId]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -358,7 +438,19 @@ export function DocsView() {
     const md = [
       `# ${active.title}`,
       active.summary,
-      ...active.blocks.map((b) => `## ${b.heading}\n${b.body}`),
+      ...active.blocks.map((b) =>
+        [
+          `## ${b.heading}\n${b.body}`,
+          b.steps?.map((step, i) => `${i + 1}. ${step}`).join("\n"),
+          ...(b.steps
+            ? (b.tabs ?? (b.code ? [{ label: b.codeLabel || "Snippet", code: b.code }] : [])).map(
+                (t) => `${t.label}:\n\n\`\`\`\n${t.code}\n\`\`\``
+              )
+            : []),
+        ]
+          .filter(Boolean)
+          .join("\n\n")
+      ),
     ].join("\n\n");
     await navigator.clipboard.writeText(md);
     setCopiedPage(true);
@@ -468,6 +560,19 @@ export function DocsView() {
                         </li>
                       ))}
                     </ul>
+                  )}
+
+                  {block.steps && (
+                    <ol className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#36342f]">
+                      {block.steps.map((step, i) => (
+                        <li key={step} className="flex items-start gap-3">
+                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#171614] font-mono text-[10px] font-bold text-white">
+                            {i + 1}
+                          </span>
+                          <span className="min-w-0 break-words">{step}</span>
+                        </li>
+                      ))}
+                    </ol>
                   )}
 
                   {block.table && (

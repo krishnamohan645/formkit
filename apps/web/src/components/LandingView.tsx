@@ -150,7 +150,7 @@ const ALL_FEATURES: Array<{
   { cat: "Teams & Agency", title: "Email, Google & GitHub Sign-In", desc: "PBKDF2-SHA256 password hashing, password reset emails, and OAuth login with CSRF protection.", dot: "bg-[#fef08a]" },
   { cat: "Teams & Agency", title: "Workspace Team & Roles", desc: "Invite teammates with owner, admin, editor, or viewer roles inside your workspace.", dot: "bg-[#fef08a]" },
   { cat: "Teams & Agency", title: "White-Label Client Portals", desc: "Generate and revoke read-only magic-link inboxes (/?portal=token) for agency clients—zero login needed.", dot: "bg-[#fef08a]" },
-  { cat: "Teams & Agency", title: "Usage Quotas & Paddle Billing", desc: "Live monthly submission counters with Free, Pro, AI Lead, and Agency tiers powered by Paddle.", dot: "bg-[#fef08a]" },
+  { cat: "Teams & Agency", title: "Usage Quotas & Simple Billing", desc: "Live monthly submission counters with Free, Pro, AI Lead, and Agency tiers, billed through Dodo Payments.", dot: "bg-[#fef08a]" },
 ];
 
 const CATEGORY_TO_SLUG: Record<Exclude<FeatureCategory, "All">, FeatureSlug> = {
@@ -774,7 +774,7 @@ export function LandingView({
         <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { name: "Claude & Cursor", slug: "anthropic", hex: "171614", tag: "MCP Native", desc: "Ask AI to summarize leads, star hot buyers, or create forms." },
-            { name: "Notion", slug: "notion", hex: "171614", tag: "Via Webhook", desc: "Save every lead as a row in your CRM or task database." },
+            { name: "Notion", slug: "notion", hex: "171614", tag: "Built-in", desc: "Save every lead as a row in your CRM or task database." },
             { name: "Google Sheets", slug: "googlesheets", hex: "34A853", tag: "Via Webhook", desc: "Auto-log every submission to a live shared spreadsheet." },
             { name: "Slack", slug: "slack", hex: "4A154B", tag: "Built-in", desc: "Instant team channel alerts with spam filtered out first." },
             { name: "ChatGPT & OpenAI", slug: "openai", hex: "171614", tag: "MCP Native", desc: "Connect AI assistants directly to your form workspace." },

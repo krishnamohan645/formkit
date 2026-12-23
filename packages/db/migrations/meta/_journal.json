@@ -78,6 +78,13 @@
       "when": 1797878973472,
       "tag": "0010_round_human_robot",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798046763231,
+      "tag": "0011_captcha_provider",
+      "breakpoints": true
     }
   ]
 }

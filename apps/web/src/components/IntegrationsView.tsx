@@ -13,6 +13,8 @@ interface IntegrationItem {
   badgeCls: string;
   purpose: string;
   setup: string;
+  /** Block id of the step-by-step guide in integrationDocs.ts */
+  guide: string;
 }
 
 const INTEGRATIONS: IntegrationItem[] = [
@@ -25,7 +27,8 @@ const INTEGRATIONS: IntegrationItem[] = [
     badge: "MCP Native",
     badgeCls: "bg-[#bae6fd] text-[#0c4a6e]",
     purpose: "Ask Claude to create forms, summarize unread leads, star hot buyers, or read daily analytics.",
-    setup: "Connect directly to POST /mcp with your Bearer API key (gfk_live_...). Zero extra setup.",
+    setup: "Run one command in Claude Code, or add a short config to Claude Desktop, with your API key.",
+    guide: "connect-claude",
   },
   {
     name: "Cursor",
@@ -36,6 +39,7 @@ const INTEGRATIONS: IntegrationItem[] = [
     badgeCls: "bg-[#bae6fd] text-[#0c4a6e]",
     purpose: "Let your coding assistant generate forms and wire endpoints straight into your codebase.",
     setup: "Add GetFormKit to your Cursor MCP config using your Bearer API key.",
+    guide: "connect-cursor",
   },
   {
     name: "ChatGPT & OpenAI",
@@ -45,7 +49,8 @@ const INTEGRATIONS: IntegrationItem[] = [
     badge: "MCP Native",
     badgeCls: "bg-[#bae6fd] text-[#0c4a6e]",
     purpose: "Connect AI assistants to inspect submissions, answer support questions, and draft replies.",
-    setup: "Use the built-in JSON-RPC MCP endpoint (POST /mcp) or REST API (/v1/*).",
+    setup: "Use our MCP server from the OpenAI API, or a custom GPT Action inside ChatGPT.",
+    guide: "connect-openai",
   },
   {
     name: "Google Gemini AI",
@@ -55,7 +60,8 @@ const INTEGRATIONS: IntegrationItem[] = [
     badge: "Built-in",
     badgeCls: "bg-[#bbf7d0] text-[#14532d]",
     purpose: "Automatically detects spam, scores buyer urgency (1–10), summarizes leads, and drafts replies.",
-    setup: "Set GEMINI_API_KEY in Worker secrets and enable AI Triage per form.",
+    setup: "Turn on AI Triage inside Forms → Settings (AI Lead plan and up).",
+    guide: "connect-gemini",
   },
   {
     name: "n8n AI Workflows",
@@ -66,6 +72,7 @@ const INTEGRATIONS: IntegrationItem[] = [
     badgeCls: "bg-[#fef08a] text-[#713f12]",
     purpose: "Trigger automated AI agents, CRM enrichments, and custom follow-up chains on every lead.",
     setup: "Paste your n8n Webhook node URL under Webhooks in the dashboard (HMAC signed).",
+    guide: "connect-n8n",
   },
   // Built-in
   {
@@ -77,6 +84,7 @@ const INTEGRATIONS: IntegrationItem[] = [
     badgeCls: "bg-[#bbf7d0] text-[#14532d]",
     purpose: "Alert your sales or support channel the second a real lead submits—spam filtered out first.",
     setup: "Paste your Slack Incoming Webhook URL inside Forms → Settings.",
+    guide: "connect-slack",
   },
   {
     name: "Discord",
@@ -87,6 +95,7 @@ const INTEGRATIONS: IntegrationItem[] = [
     badgeCls: "bg-[#bbf7d0] text-[#14532d]",
     purpose: "Get clean formatted submission cards right inside your team or community Discord server.",
     setup: "Paste your Discord channel Webhook URL inside Forms → Settings.",
+    guide: "connect-discord",
   },
   {
     name: "Telegram",
@@ -97,6 +106,7 @@ const INTEGRATIONS: IntegrationItem[] = [
     badgeCls: "bg-[#bbf7d0] text-[#14532d]",
     purpose: "Receive instant lead pings straight on your phone via a private Telegram bot.",
     setup: "Add your Telegram Bot Token and Chat ID inside Forms → Settings.",
+    guide: "connect-telegram",
   },
   {
     name: "Resend & Postmark",
@@ -106,7 +116,8 @@ const INTEGRATIONS: IntegrationItem[] = [
     badge: "Built-in",
     badgeCls: "bg-[#bbf7d0] text-[#14532d]",
     purpose: "Reliable email alerts and autoresponders with automatic backup failover if one provider drops.",
-    setup: "Configure RESEND_API_KEY (and optional POSTMARK_SERVER_TOKEN) in your Worker secrets.",
+    setup: "Already set up for you: just verify your notification email. Self-hosters add their own keys.",
+    guide: "connect-email",
   },
   {
     name: "Cloudflare Turnstile",
@@ -116,7 +127,8 @@ const INTEGRATIONS: IntegrationItem[] = [
     badge: "Built-in",
     badgeCls: "bg-[#bbf7d0] text-[#14532d]",
     purpose: "Block bots silently without annoying traffic-light CAPTCHA puzzles that kill conversions.",
-    setup: "Enable Turnstile per form and set TURNSTILE_SECRET_KEY on the Worker.",
+    setup: "Turn on Turnstile and paste your Secret Key inside Forms → Settings, then add the widget.",
+    guide: "connect-turnstile",
   },
   // Apps & CRMs
   {
@@ -124,10 +136,11 @@ const INTEGRATIONS: IntegrationItem[] = [
     slug: "notion",
     hex: "171614",
     group: "Apps & CRMs",
-    badge: "Via Webhook",
-    badgeCls: "bg-[#fef08a] text-[#713f12]",
-    purpose: "Turn every form submission into a clean row inside your Notion CRM, roadmap, or content tracker.",
-    setup: "Send signed webhooks to Zapier, Make, or n8n and map data.fields into a Notion Database.",
+    badge: "Built-in",
+    badgeCls: "bg-[#bbf7d0] text-[#14532d]",
+    purpose: "Turn every form submission into a new page inside your Notion CRM, roadmap, or content tracker.",
+    setup: "Add your Notion token and database link inside Forms → Settings. No Zapier needed.",
+    guide: "connect-notion",
   },
   {
     name: "Google Sheets",
@@ -137,7 +150,8 @@ const INTEGRATIONS: IntegrationItem[] = [
     badge: "Via Webhook",
     badgeCls: "bg-[#fef08a] text-[#713f12]",
     purpose: "Keep a live spreadsheet backup of every inquiry, RSVP, or order for easy sharing and formulas.",
-    setup: "Connect your Webhook Catch Hook to Google Sheets 'Add Row' in Zapier or Make.",
+    setup: "Use our free Apps Script, or a Google Sheets 'Create Row' step in Zapier or Make.",
+    guide: "connect-google-sheets",
   },
   {
     name: "Airtable",
@@ -148,6 +162,7 @@ const INTEGRATIONS: IntegrationItem[] = [
     badgeCls: "bg-[#fef08a] text-[#713f12]",
     purpose: "Organize leads, hiring applicants, or client requests in a visual Kanban or calendar view.",
     setup: "Point a webhook to Airtable Automations (When webhook received → Create record).",
+    guide: "connect-airtable",
   },
   {
     name: "HubSpot",
@@ -158,6 +173,7 @@ const INTEGRATIONS: IntegrationItem[] = [
     badgeCls: "bg-[#fef08a] text-[#713f12]",
     purpose: "Automatically create contacts and sales pipeline deals when someone submits your pricing form.",
     setup: "Route HMAC-signed webhooks via Make/Zapier/n8n into HubSpot Create Contact.",
+    guide: "connect-hubspot",
   },
   {
     name: "Linear",
@@ -168,6 +184,7 @@ const INTEGRATIONS: IntegrationItem[] = [
     badgeCls: "bg-[#fef08a] text-[#713f12]",
     purpose: "Turn bug reports and customer feedback forms straight into triaged engineering issues.",
     setup: "Connect your form webhook to Linear's Create Issue action via Zapier, Make, or n8n.",
+    guide: "connect-linear",
   },
   {
     name: "Zapier",
@@ -178,6 +195,7 @@ const INTEGRATIONS: IntegrationItem[] = [
     badgeCls: "bg-[#fef08a] text-[#713f12]",
     purpose: "Connect your forms to 6,000+ apps without writing backend glue code.",
     setup: "Create a Catch Hook in Zapier and paste the URL in Dashboard → Webhooks.",
+    guide: "connect-zapier",
   },
   {
     name: "Make",
@@ -188,6 +206,7 @@ const INTEGRATIONS: IntegrationItem[] = [
     badgeCls: "bg-[#fef08a] text-[#713f12]",
     purpose: "Build visual multi-step automations (filters, routers, AI steps, CRM syncs) on every lead.",
     setup: "Create a Custom Webhook module in Make and paste its URL in Dashboard → Webhooks.",
+    guide: "connect-make",
   },
 ];
 
@@ -204,9 +223,10 @@ const MCP_CONFIG = `{
 
 interface IntegrationsViewProps {
   onOpenDashboard: () => void;
+  onOpenDocs: (blockId: string) => void;
 }
 
-export function IntegrationsView({ onOpenDashboard }: IntegrationsViewProps) {
+export function IntegrationsView({ onOpenDashboard, onOpenDocs }: IntegrationsViewProps) {
   const [group, setGroup] = useState<IntGroup>("All");
   const [copied, setCopied] = useState(false);
 
@@ -280,9 +300,20 @@ export function IntegrationsView({ onOpenDashboard }: IntegrationsViewProps) {
                   <strong>What it&apos;s for:</strong> {item.purpose}
                 </p>
               </div>
-              <p className="mt-3 border-t border-[#e7e4dc] pt-3 text-[11px] leading-relaxed text-[#5d5b55]">
-                <strong>Setup:</strong> {item.setup}
-              </p>
+              <div className="mt-3 border-t border-[#e7e4dc] pt-3 text-[11px] leading-relaxed text-[#5d5b55]">
+                <p>
+                  <strong>Setup:</strong> {item.setup}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onOpenDocs(item.guide)}
+                  aria-label={`${item.name} setup guide`}
+                  className="mt-2 inline-flex items-center gap-1 font-semibold text-[#171614] underline underline-offset-2"
+                >
+                  Setup guide
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -296,10 +327,10 @@ export function IntegrationsView({ onOpenDashboard }: IntegrationsViewProps) {
               AI-Era Ready · POST /mcp
             </span>
             <h2 className="mt-3 text-2xl font-bold text-[#171614]">
-              One config connects <span className="gk-serif gk-hl gk-hl-butter">every AI tool.</span>
+              One server connects <span className="gk-serif gk-hl gk-hl-butter">your AI tools.</span>
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[#5d5b55]">
-              Our built-in remote MCP server lets Claude, Cursor, ChatGPT, and Antigravity securely
+              Our built-in remote MCP server lets Claude, Cursor, and the OpenAI API securely
               manage your workspace using 5 live tools: <code className="text-xs">list_forms</code>,{" "}
               <code className="text-xs">create_form</code>, <code className="text-xs">list_submissions</code>,{" "}
               <code className="text-xs">update_submission</code>, and{" "}

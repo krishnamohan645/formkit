@@ -9,6 +9,24 @@ export interface AlertMessage {
   data: Record<string, unknown>;
 }
 
+export function formatValue(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (Array.isArray(value)) return value.map(formatValue).join(", ");
+  if (typeof value === "object" && "filename" in value) {
+    const note = "note" in value && value.note ? ` (${String(value.note)})` : "";
+    return `${String(value.filename)}${note}`;
+  }
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+
+async function checkDelivery(res: Response, event: string): Promise<boolean> {
+  if (!res.ok) {
+    const body = (await res.text()).slice(0, 250);
+    console.error(JSON.stringify({ level: "warn", event, status: res.status, body }));
+  }
+  return res.ok;
+}
+
 function buildPlainAlert(msg: AlertMessage): string {
   const header = msg.subject || `New submission: ${msg.formName}`;
   const intent = msg.aiIntent
@@ -24,7 +42,7 @@ function buildPlainAlert(msg: AlertMessage): string {
     "",
     ...Object.entries(msg.data)
       .slice(0, 10)
-      .map(([k, v]) => `${k}: ${String(v ?? "").slice(0, 300)}`),
+      .map(([k, v]) => `${k}: ${formatValue(v).slice(0, 300)}`),
   ].filter((l): l is string => l !== null);
 
   return lines.join("\n").slice(0, 3500);
@@ -32,16 +50,46 @@ function buildPlainAlert(msg: AlertMessage): string {
 
 export async function sendSlackAlert(webhookUrl: string, msg: AlertMessage): Promise<boolean> {
   try {
+    // Escape Slack control characters so visitors cannot inject <!channel> pings or masked links
+    const text = buildPlainAlert(msg)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
     const res = await fetch(webhookUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: buildPlainAlert(msg) }),
+      body: JSON.stringify({ text }),
     });
-    return res.ok;
+    return await checkDelivery(res, "slack.alert_rejected");
   } catch (err) {
     console.error(JSON.stringify({ level: "error", event: "slack.alert_failed", error: String(err) }));
     return false;
   }
+}
+
+export function buildDiscordEmbed(msg: AlertMessage) {
+  const from =
+    msg.fromName || msg.replyToEmail
+      ? `**From:** ${msg.fromName ?? "Anonymous"} (${msg.replyToEmail ?? "no email"})`
+      : null;
+  const triage = msg.aiIntent
+    ? `**AI triage:** ${msg.aiIntent}${msg.aiUrgency ? ` · urgency ${msg.aiUrgency}/10` : ""}`
+    : null;
+  const description = [from, triage, msg.aiSummary].filter(Boolean).join("\n").slice(0, 1000);
+
+  // Discord rejects embeds with blank field names/values or more than 6000 characters in total
+  return {
+    title: (msg.subject || `New submission: ${msg.formName}`).slice(0, 250),
+    ...(description ? { description } : {}),
+    color: 0x5865f2,
+    fields: Object.entries(msg.data)
+      .slice(0, 10)
+      .map(([k, v]) => ({
+        name: k.trim().slice(0, 100) || "(field)",
+        value: formatValue(v).trim().slice(0, 300) || "(empty)",
+      })),
+    footer: { text: `${msg.formName.slice(0, 150)} · GetFormKit` },
+  };
 }
 
 export async function sendDiscordAlert(webhookUrl: string, msg: AlertMessage): Promise<boolean> {
@@ -49,9 +97,12 @@ export async function sendDiscordAlert(webhookUrl: string, msg: AlertMessage): P
     const res = await fetch(webhookUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ content: buildPlainAlert(msg).slice(0, 1950) }),
+      body: JSON.stringify({
+        embeds: [buildDiscordEmbed(msg)],
+        allowed_mentions: { parse: [] },
+      }),
     });
-    return res.ok;
+    return await checkDelivery(res, "discord.alert_rejected");
   } catch (err) {
     console.error(JSON.stringify({ level: "error", event: "discord.alert_failed", error: String(err) }));
     return false;
@@ -64,17 +115,25 @@ export async function sendTelegramAlert(
   msg: AlertMessage
 ): Promise<boolean> {
   try {
-    const url = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`;
+    const url = `https://api.telegram.org/bot${encodeURIComponent(botToken).replace("%3A", ":")}/sendMessage`;
     const res = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ chat_id: chatId, text: buildPlainAlert(msg) }),
     });
-    return res.ok;
+    return await checkDelivery(res, "telegram.alert_rejected");
   } catch (err) {
     console.error(JSON.stringify({ level: "error", event: "telegram.alert_failed", error: String(err) }));
     return false;
   }
+}
+
+/** Accepts a bare database ID (dashed or not) or a full Notion database URL. */
+export function parseNotionDatabaseId(input: string): string | null {
+  const match = input.match(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}/i
+  );
+  return match ? match[0] : null;
 }
 
 export async function sendNotionPage(
@@ -83,7 +142,7 @@ export async function sendNotionPage(
   msg: AlertMessage
 ): Promise<boolean> {
   try {
-    const cleanDbId = databaseId.replace(/[^a-fA-F0-9-]/g, "");
+    const cleanDbId = parseNotionDatabaseId(databaseId);
     if (!cleanDbId) return false;
     const titleText = (msg.subject || `Submission from ${msg.fromName || msg.replyToEmail || "Anonymous"}`).slice(0, 200);
     const details = buildPlainAlert(msg).slice(0, 1900);
@@ -98,7 +157,8 @@ export async function sendNotionPage(
       body: JSON.stringify({
         parent: { database_id: cleanDbId },
         properties: {
-          Name: {
+          // "title" is the fixed ID of every database's title column, whatever it is named
+          title: {
             title: [{ text: { content: titleText } }],
           },
         },

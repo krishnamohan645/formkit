@@ -74,6 +74,83 @@ export async function login(
   return data;
 }
 
+/** Surfaces the API's own message (plan limits, roles, validation) instead of a bare status code. */
+async function apiError(res: Response): Promise<Error> {
+  const json = (await res.json().catch(() => null)) as {
+    error?: string;
+    details?: { fieldErrors?: Record<string, unknown> };
+  } | null;
+  const fields = Object.keys(json?.details?.fieldErrors ?? {});
+  const suffix = fields.length > 0 ? `: check ${fields.join(", ")}` : "";
+  return new Error(json?.error ? `${json.error}${suffix}` : `API returned ${res.status}`);
+}
+
+/** API keys have no user, so they count as verified. */
+export async function fetchEmailVerified(apiUrl: string, token: string): Promise<boolean> {
+  const res = await fetch(`${apiUrl.replace(/\/$/, "")}/auth/me`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw await apiError(res);
+  const json = (await res.json()) as { user: { emailVerified: boolean } | null };
+  return json.user?.emailVerified ?? true;
+}
+
+export async function resendVerificationRemote(apiUrl: string, token: string) {
+  const res = await fetch(`${apiUrl.replace(/\/$/, "")}/auth/resend-verification`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw await apiError(res);
+}
+
+export interface WorkspaceOption {
+  id: string;
+  name: string;
+  role: string;
+  active: boolean;
+}
+
+export async function fetchWorkspaces(apiUrl: string, token: string): Promise<WorkspaceOption[]> {
+  const res = await fetch(`${apiUrl.replace(/\/$/, "")}/v1/workspaces`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw await apiError(res);
+  return ((await res.json()) as { data: WorkspaceOption[] }).data;
+}
+
+export async function switchWorkspaceRemote(apiUrl: string, token: string, workspaceId: string) {
+  const res = await fetch(`${apiUrl.replace(/\/$/, "")}/v1/workspaces/switch`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ workspaceId }),
+  });
+  if (!res.ok) throw await apiError(res);
+}
+
+export async function deleteSubmissionRemote(apiUrl: string, token: string, id: string) {
+  const res = await fetch(`${apiUrl.replace(/\/$/, "")}/v1/submissions/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw await apiError(res);
+}
+
+export async function fetchSubmissionsPage(
+  apiUrl: string,
+  token: string,
+  query: { q?: string; status?: string; cursor?: string | null }
+): Promise<{ data: SubmissionItem[]; nextCursor: string | null }> {
+  const params = new URLSearchParams({ limit: "50" });
+  if (query.q) params.set("q", query.q);
+  if (query.status) params.set("status", query.status);
+  if (query.cursor) params.set("cursor", query.cursor);
+  const res = await fetch(`${apiUrl.replace(/\/$/, "")}/v1/submissions?${params}`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw await apiError(res);
+  return (await res.json()) as { data: SubmissionItem[]; nextCursor: string | null };
+}
+
 export async function fetchForms(apiUrl: string, token: string): Promise<FormItem[]> {
   const res = await fetch(`${apiUrl.replace(/\/$/, "")}/v1/forms`, {
     headers: { authorization: `Bearer ${token}` },
@@ -128,7 +205,7 @@ export async function createRemoteForm(
     },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(`API returned ${res.status}`);
+  if (!res.ok) throw await apiError(res);
   return (await res.json()) as {
     id: string;
     accessKey: string;
@@ -235,7 +312,7 @@ export async function updateFormRemote(
     },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(`API returned ${res.status}`);
+  if (!res.ok) throw await apiError(res);
   return res.json();
 }
 
@@ -244,7 +321,7 @@ export async function deleteFormRemote(apiUrl: string, token: string, formId: st
     method: "DELETE",
     headers: { authorization: `Bearer ${token}` },
   });
-  if (!res.ok) throw new Error(`API returned ${res.status}`);
+  if (!res.ok) throw await apiError(res);
   return res.json();
 }
 
@@ -265,7 +342,7 @@ export async function createWebhookEndpointRemote(
       body: JSON.stringify(payload),
     }
   );
-  if (!res.ok) throw new Error(`API returned ${res.status}`);
+  if (!res.ok) throw await apiError(res);
   return (await res.json()) as { id: string; url: string; signingSecret: string };
 }
 
@@ -392,33 +469,39 @@ export async function deleteWebhookEndpointRemote(
   return res.json();
 }
 
-declare global {
-  interface Window {
-    Paddle?: {
-      Initialize: (opts: { token: string }) => void;
-      Checkout: {
-        open: (opts: {
-          items: Array<{ priceId: string; quantity: number }>;
-          customData?: Record<string, string>;
-        }) => void;
-      };
-    };
-  }
+async function postBilling<T>(apiUrl: string, token: string, path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${apiUrl.replace(/\/$/, "")}/v1/billing/${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await apiError(res);
+  return (await res.json()) as T;
 }
 
-export function openPaddleCheckout(
-  priceId: string,
-  workspaceId: string,
-  workspaceEmail: string
-): boolean {
-  const clientToken = import.meta.env.VITE_PADDLE_CLIENT_TOKEN as string | undefined;
-  if (!clientToken || !window.Paddle || !workspaceId) return false;
-  window.Paddle.Initialize({ token: clientToken });
-  window.Paddle.Checkout.open({
-    items: [{ priceId, quantity: 1 }],
-    customData: { workspaceId, email: workspaceEmail },
-  });
-  return true;
+type PaidPlan = "pro" | "ai" | "agency";
+type BillingInterval = "monthly" | "yearly";
+
+export async function startCheckoutRemote(
+  apiUrl: string,
+  token: string,
+  plan: PaidPlan,
+  interval: BillingInterval
+): Promise<string> {
+  return (await postBilling<{ url: string }>(apiUrl, token, "checkout", { plan, interval })).url;
+}
+
+export async function changePlanRemote(
+  apiUrl: string,
+  token: string,
+  plan: PaidPlan,
+  interval: BillingInterval
+): Promise<void> {
+  await postBilling(apiUrl, token, "change-plan", { plan, interval });
+}
+
+export async function openBillingPortalRemote(apiUrl: string, token: string): Promise<string> {
+  return (await postBilling<{ url: string }>(apiUrl, token, "portal", {})).url;
 }
 
 export async function fetchSubmissionTimeline(
@@ -503,4 +586,35 @@ export async function removeTeamMemberRemote(
   });
   if (!res.ok) throw new Error(`Remove failed (${res.status})`);
   return res.json();
+}
+
+export async function fetchApiKeys(
+  apiUrl: string,
+  token: string
+): Promise<import("./types.js").ApiKeyItem[]> {
+  const res = await fetch(`${apiUrl.replace(/\/$/, "")}/v1/api-keys`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error(`API returned ${res.status}`);
+  const json = (await res.json()) as { data: import("./types.js").ApiKeyItem[] };
+  return json.data;
+}
+
+export async function createApiKeyRemote(apiUrl: string, token: string, name: string) {
+  const res = await fetch(`${apiUrl.replace(/\/$/, "")}/v1/api-keys`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  const json = (await res.json().catch(() => ({}))) as { id: string; apiKey: string; error?: string };
+  if (!res.ok) throw new Error(json.error || `API returned ${res.status}`);
+  return json;
+}
+
+export async function revokeApiKeyRemote(apiUrl: string, token: string, id: string) {
+  const res = await fetch(`${apiUrl.replace(/\/$/, "")}/v1/api-keys/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error(`API returned ${res.status}`);
 }

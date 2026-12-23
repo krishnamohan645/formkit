@@ -1,4 +1,4 @@
-import type { AiIntent, FormField, SubmissionStatus } from "@getformkit/shared";
+import type { AiIntent, FormField, RoutingRule, SubmissionStatus } from "@getformkit/shared";
 
 export interface FormItem {
   id: string;
@@ -12,6 +12,9 @@ export interface FormItem {
   fields?: FormField[];
   honeypotEnabled: boolean;
   turnstileEnabled: boolean;
+  captchaProvider?: "turnstile" | "hcaptcha" | "recaptcha";
+  turnstileSecret?: string;
+  hasTurnstileSecret?: boolean;
   aiTriageEnabled: boolean;
   thankYouTitle?: string;
   thankYouMessage?: string;
@@ -28,6 +31,12 @@ export interface FormItem {
   notionDatabaseId?: string;
   notionApiKey?: string;
   hasNotionKey?: boolean;
+  extraRecipients?: string[];
+  ccEmails?: string[];
+  blockedKeywords?: string[];
+  customHoneypotField?: string;
+  retentionDaysOverride?: number | null;
+  routingRules?: RoutingRule[];
   submissionCount: number;
   spamBlockedCount: number;
   createdAt: string;
@@ -43,6 +52,7 @@ export interface BillingStatus {
     retentionDays: number;
     maxForms: number;
     maxWebhooks: number;
+    maxRecipients: number;
     fileUploads: boolean;
     autoresponder: boolean;
     aiTriage: boolean;
@@ -53,12 +63,18 @@ export interface BillingStatus {
     submissions: number;
     spamBlocked: number;
   };
-  paddleConfigured: boolean;
-  prices?: {
-    pro: string | null;
-    ai: string | null;
-    agency: string | null;
-  };
+  billingEnabled: boolean;
+  hasSubscription: boolean;
+  /** The subscription is on hold or paused */
+  paymentIssue: boolean;
+}
+
+export interface ApiKeyItem {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  lastUsedAt: string | null;
+  createdAt: string;
 }
 
 export interface WebhookEndpointItem {

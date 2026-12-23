@@ -23,9 +23,13 @@ import {
   Webhook,
   X,
 } from "lucide-react";
-import { SIGNUPS_OPEN, type FormField } from "@getformkit/shared";
+import type { FormField } from "@getformkit/shared";
 import { FormBuilderView } from "./FormBuilderView.js";
-import { WaitlistForm } from "./WaitlistForm.js";
+import { ApiKeysCard } from "./ApiKeysCard.js";
+import { BillingPlans } from "./BillingPlans.js";
+import { EmailVerificationBanner } from "./EmailVerificationBanner.js";
+import { FormDeliverySettings } from "./FormDeliverySettings.js";
+import { WorkspaceSwitcher } from "./WorkspaceSwitcher.js";
 import {
   INITIAL_FORMS,
   INITIAL_SUBMISSIONS,
@@ -44,7 +48,9 @@ import {
   createRemoteForm,
   createWebhookEndpointRemote,
   deleteFormRemote,
+  deleteSubmissionRemote,
   deleteWebhookEndpointRemote,
+  fetchSubmissionsPage,
   downloadAttachment,
   exportSubmissionsRemote,
   fetchAnalyticsOverview,
@@ -59,7 +65,6 @@ import {
   inviteTeamMemberRemote,
   loadApiConfig,
   login,
-  openPaddleCheckout,
   removeTeamMemberRemote,
   replayRemoteWebhook,
   requestPasswordReset,
@@ -72,6 +77,15 @@ import {
   updateSubmissionStatusRemote,
   verifyFormRecipient,
 } from "../api.js";
+
+function formatFieldValue(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  if (typeof v !== "object") return String(v);
+  if ("filename" in v) {
+    return `${String(v.filename)}${"note" in v && v.note ? ` (${String(v.note)})` : ""}`;
+  }
+  return JSON.stringify(v);
+}
 
 type DashTab = "inbox" | "forms" | "builder" | "analytics" | "webhooks" | "billing" | "settings";
 
@@ -92,7 +106,9 @@ export function DashboardView() {
   const [isLive, setIsLive] = useState(false);
   const [loadingLive, setLoadingLive] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<DashTab>("inbox");
+  const [activeTab, setActiveTab] = useState<DashTab>(() =>
+    new URLSearchParams(window.location.search).get("billing") === "return" ? "billing" : "inbox"
+  );
   const [forms, setForms] = useState<FormItem[]>(INITIAL_FORMS);
   const [submissions, setSubmissions] = useState<SubmissionItem[]>(INITIAL_SUBMISSIONS);
   const [deliveries, setDeliveries] = useState<WebhookDeliveryItem[]>(INITIAL_WEBHOOK_DELIVERIES);
@@ -108,6 +124,8 @@ export function DashboardView() {
   const [generatedPortalUrl, setGeneratedPortalUrl] = useState<string | null>(null);
   const [newWebhookFormId, setNewWebhookFormId] = useState<string>("");
   const [newWebhookUrl, setNewWebhookUrl] = useState<string>("");
+  const [newWebhookSpam, setNewWebhookSpam] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [createdWebhookSecret, setCreatedWebhookSecret] = useState<string | null>(null);
   const [webhookEndpoints, setWebhookEndpoints] = useState<WebhookEndpointItem[]>([]);
   const [timelineEvents, setTimelineEvents] = useState<
@@ -192,6 +210,13 @@ export function DashboardView() {
   useEffect(() => {
     if (token.trim()) {
       void syncLive(apiUrl, token);
+      // Back from checkout or the portal: the webhook may land a few seconds after the customer does
+      if (new URLSearchParams(window.location.search).get("billing") === "return") {
+        window.history.replaceState({}, "", window.location.pathname);
+        showToast("Updating your billing details…");
+        const timer = setTimeout(() => void syncLive(apiUrl, token), 6000);
+        return () => clearTimeout(timer);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -206,6 +231,36 @@ export function DashboardView() {
       .catch(() => setTimelineEvents([]));
   }, [apiUrl, token, isLive, selectedSubId]);
 
+  const loadSubmissions = async (cursor: string | null, isStale: () => boolean = () => false) => {
+    const page = await fetchSubmissionsPage(apiUrl, token, {
+      q: search.trim(),
+      status: statusFilter === "all" ? undefined : statusFilter,
+      cursor,
+    });
+    if (isStale()) return;
+    setNextCursor(page.nextCursor);
+    setSubmissions((prev) => {
+      const merged = new Map([...prev, ...page.data].map((s) => [s.id, s]));
+      return [...merged.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    });
+  };
+
+  // Search and filter on the server too, so results are not limited to the leads already loaded
+  useEffect(() => {
+    if (!isLive || !token.trim()) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      loadSubmissions(null, () => stale).catch(() => {
+        if (!stale) setNextCursor(null);
+      });
+    }, 350);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiUrl, token, isLive, search, statusFilter]);
+
   const filteredSubmissions = submissions.filter((s) => {
     if (statusFilter !== "all" && s.status !== statusFilter) return false;
     if (search.trim()) {
@@ -214,7 +269,8 @@ export function DashboardView() {
         s.subject.toLowerCase().includes(q) ||
         s.fromName.toLowerCase().includes(q) ||
         s.replyToEmail.toLowerCase().includes(q) ||
-        s.formName.toLowerCase().includes(q)
+        s.formName.toLowerCase().includes(q) ||
+        JSON.stringify(s.data).toLowerCase().includes(q)
       );
     }
     return true;
@@ -246,6 +302,20 @@ export function DashboardView() {
       }
     }
     showToast(`Moved submission to ${status}`);
+  };
+
+  const handleDeleteSubmission = async (sub: SubmissionItem) => {
+    if (!window.confirm("Permanently delete this submission and its files? This cannot be undone.")) return;
+    if (isLive && token.trim()) {
+      try {
+        await deleteSubmissionRemote(apiUrl, token, sub.id);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Failed to delete submission");
+        return;
+      }
+    }
+    setSubmissions((prev) => prev.filter((s) => s.id !== sub.id));
+    showToast("Submission deleted");
   };
 
   const handleToggleStar = async (sub: SubmissionItem) => {
@@ -330,8 +400,9 @@ export function DashboardView() {
         accessKey = remote.accessKey;
         recipientVerified = remote.recipientVerified;
         showToast("Form created on live D1 — verify recipient email to enable alerts");
-      } catch {
-        showToast("API unreachable — created in local preview");
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Failed to create form");
+        return;
       }
     } else {
       showToast("Form created (demo workspace)");
@@ -502,6 +573,15 @@ export function DashboardView() {
           redirectUrl: editingForm.redirectUrl,
           honeypotEnabled: editingForm.honeypotEnabled,
           turnstileEnabled: editingForm.turnstileEnabled,
+          captchaProvider: editingForm.captchaProvider,
+          turnstileSecret: editingForm.turnstileSecret || undefined,
+          extraRecipients: editingForm.extraRecipients,
+          ccEmails: editingForm.ccEmails,
+          allowedDomains: editingForm.allowedDomains,
+          blockedKeywords: editingForm.blockedKeywords,
+          customHoneypotField: editingForm.customHoneypotField,
+          retentionDaysOverride: editingForm.retentionDaysOverride,
+          routingRules: editingForm.routingRules,
           aiTriageEnabled: editingForm.aiTriageEnabled,
           thankYouTitle: editingForm.thankYouTitle || null,
           thankYouMessage: editingForm.thankYouMessage || null,
@@ -518,8 +598,8 @@ export function DashboardView() {
           notionDatabaseId: editingForm.notionDatabaseId ?? "",
         });
         showToast("Saved form settings to D1");
-      } catch {
-        showToast("Failed to save form settings");
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Failed to save form settings");
         return;
       }
     } else {
@@ -533,8 +613,8 @@ export function DashboardView() {
     if (isLive && token.trim()) {
       try {
         await deleteFormRemote(apiUrl, token, formId);
-      } catch {
-        showToast("Failed to delete form");
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Failed to delete form");
         return;
       }
     }
@@ -551,15 +631,15 @@ export function DashboardView() {
       try {
         const res = await createWebhookEndpointRemote(apiUrl, token, targetFormId, {
           url: newWebhookUrl.trim(),
-          events: ["submission.created"],
+          events: newWebhookSpam ? ["submission.created", "submission.spam"] : ["submission.created"],
         });
         setCreatedWebhookSecret(res.signingSecret);
         setNewWebhookUrl("");
         const eps = await fetchFormWebhooks(apiUrl, token, targetFormId).catch(() => []);
         setWebhookEndpoints(eps);
         showToast("Webhook endpoint created — copy signing secret!");
-      } catch {
-        showToast("Failed to create webhook endpoint");
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Failed to create webhook endpoint");
       }
       return;
     }
@@ -569,7 +649,6 @@ export function DashboardView() {
   };
 
   if (!token.trim()) {
-    const signupClosed = authMode === "signup" && !SIGNUPS_OPEN;
     return (
       <div className="gk-shell flex min-h-[calc(100dvh-160px)] items-center justify-center bg-[#faf9f6] px-6 py-16">
         <div className="w-full max-w-[440px] rounded-2xl border border-[#e7e4dc] bg-white p-8 shadow-[0_18px_50px_-24px_rgba(23,22,20,0.18)]">
@@ -578,11 +657,7 @@ export function DashboardView() {
               GetFormKit Workspace
             </p>
             <h1 className="mt-1.5 text-[28px] font-bold tracking-[-0.03em] text-[#171614]">
-              {signupClosed ? (
-                <>
-                  Coming <span className="gk-serif gk-hl gk-hl-butter">soon</span>
-                </>
-              ) : authMode === "signup" ? (
+              {authMode === "signup" ? (
                 <>
                   Create your <span className="gk-serif gk-hl gk-hl-butter">account</span>
                 </>
@@ -593,9 +668,7 @@ export function DashboardView() {
               )}
             </h1>
             <p className="mt-1.5 text-sm text-[#5d5b55]">
-              {signupClosed
-                ? "Signups aren't open yet. Leave your email and we'll tell you when they do."
-                : authMode === "signup"
+              {authMode === "signup"
                 ? "Start free in under 60 seconds. No credit card required."
                 : "Sign in to manage your forms, inbox, webhooks, and analytics."}
             </p>
@@ -622,10 +695,6 @@ export function DashboardView() {
             ))}
           </div>
 
-          {signupClosed ? (
-            <WaitlistForm />
-          ) : (
-          <>
           <form onSubmit={handleAuthSubmit} className="space-y-3.5">
             {authMode === "signup" && (
               <div>
@@ -750,8 +819,6 @@ export function DashboardView() {
               GitHub
             </a>
           </div>
-          </>
-          )}
         </div>
         {toast && (
           <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-[#171614] px-4 py-2.5 text-sm font-medium text-white shadow-lg">
@@ -823,6 +890,8 @@ export function DashboardView() {
           </button>
         </div>
       </div>
+
+      <EmailVerificationBanner apiUrl={apiUrl} token={token} isLive={isLive} onToast={showToast} />
 
       {/* Sleek Single-Line Metric Bar */}
       <div className="gk-row grid grid-cols-2 divide-x divide-y divide-[#e7e4dc] bg-white sm:divide-y-0 lg:grid-cols-4">
@@ -1020,6 +1089,19 @@ export function DashboardView() {
                   No submissions match this filter.
                 </div>
               )}
+              {isLive && nextCursor && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void loadSubmissions(nextCursor).catch(() =>
+                      showToast("Failed to load older submissions")
+                    )
+                  }
+                  className="w-full py-3 text-xs font-semibold text-[#171614] hover:bg-[#faf9f6]"
+                >
+                  Load older submissions
+                </button>
+              )}
             </div>
           </div>
 
@@ -1085,6 +1167,15 @@ export function DashboardView() {
                       <ShieldAlert className="h-3.5 w-3.5" />
                       {selectedSub.status === "spam" ? "Not Spam" : "Spam"}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteSubmission(selectedSub)}
+                      aria-label="Delete submission"
+                      title="Delete permanently"
+                      className="inline-flex h-8 items-center rounded-lg border border-[#e7e4dc] bg-white px-2.5 text-[#881337] transition hover:border-[#881337]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
 
@@ -1104,7 +1195,10 @@ export function DashboardView() {
                 )}
 
                 <dl className="mt-5 divide-y divide-slate-100 rounded-lg border border-slate-200">
-                  {Object.entries(selectedSub.data).map(([k, v]) => {
+                  {Object.entries(selectedSub.data).flatMap(([k, value]) =>
+                    // Several files in one field arrive as an array: show one row each
+                    (Array.isArray(value) ? value : [value]).map((v: unknown, i) => ({ k, v, rowKey: `${k}-${i}` }))
+                  ).map(({ k, v, rowKey }) => {
                     const isFile =
                       v !== null &&
                       typeof v === "object" &&
@@ -1114,7 +1208,7 @@ export function DashboardView() {
                       ? (v as { filename: string; size?: number; url: string })
                       : null;
                     return (
-                      <div key={k} className="grid grid-cols-3 gap-4 px-4 py-3 text-sm">
+                      <div key={rowKey} className="grid grid-cols-3 gap-4 px-4 py-3 text-sm">
                         <dt className="font-medium capitalize text-slate-500">{k}</dt>
                         <dd className="col-span-2 whitespace-pre-wrap text-slate-900">
                           {fileObj ? (
@@ -1134,7 +1228,7 @@ export function DashboardView() {
                                 : ""}
                             </button>
                           ) : (
-                            String(v ?? "")
+                            formatFieldValue(v)
                           )}
                         </dd>
                       </div>
@@ -1487,6 +1581,15 @@ export function DashboardView() {
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
               />
             </div>
+            <label className="flex items-center gap-2 py-2 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={newWebhookSpam}
+                onChange={(e) => setNewWebhookSpam(e.target.checked)}
+                className="accent-[#171614]"
+              />
+              Also send spam
+            </label>
             <button
               type="submit"
               className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
@@ -1605,8 +1708,12 @@ export function DashboardView() {
               {[
                 { name: "Zapier", step: "Webhooks by Zapier → Catch Hook → paste URL above." },
                 { name: "Make", step: "Webhooks → Custom webhook → copy address & paste above." },
-                { name: "Google Sheets", step: "Connect Catch Hook to Sheets 'Create Row' action." },
-                { name: "Notion", step: "Map `data.fields` into a Notion 'Create Database Item'." },
+                { name: "n8n", step: "Webhook node (POST) → activate → paste Production URL above." },
+                { name: "Google Sheets", step: "Use Zapier/Make 'Create Row', or the free Apps Script in Docs." },
+                { name: "Airtable", step: "Automations → When webhook received → paste URL above." },
+                { name: "HubSpot", step: "Zapier, Make or n8n → Create or Update Contact." },
+                { name: "Linear", step: "Zapier, Make or n8n → Create Issue." },
+                { name: "Notion", step: "Built in: add your token under Forms → Settings." },
               ].map((tpl) => (
                 <div key={tpl.name} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                   <p className="text-xs font-semibold text-slate-900">{tpl.name}</p>
@@ -1629,9 +1736,7 @@ export function DashboardView() {
                 </h3>
                 <p className="mt-1 text-sm text-slate-500">
                   Billing period {billing?.periodKey ?? new Date().toISOString().slice(0, 7)} ·{" "}
-                  {billing?.paddleConfigured
-                    ? "Paddle Merchant of Record connected"
-                    : "Configure PADDLE_WEBHOOK_SECRET in Wrangler to enable live checkout"}
+                  {billing?.billingEnabled ? "Payments by Dodo Payments" : "Paid plans are not available yet"}
                 </p>
               </div>
               <span className="rounded-full border border-[#e7e4dc] bg-[#faf9f6] px-3 py-1 font-mono text-xs font-semibold text-[#171614]">
@@ -1664,62 +1769,14 @@ export function DashboardView() {
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {[
-              { id: "free", name: "Free", price: "$0", quota: "500/mo · 90d history" },
-              { id: "pro", name: "Pro", price: "$15", quota: "15K/mo · Uploads & Autoresponder" },
-              { id: "ai", name: "AI Lead", price: "$29", quota: "25K/mo · AI Triage & Drafts" },
-              { id: "agency", name: "Agency", price: "$59", quota: "50K/mo · White-Label Portals" },
-            ].map((p) => {
-              const isCurrent = (billing?.plan ?? "ai") === p.id;
-              return (
-                <div
-                  key={p.id}
-                  className={`rounded-xl border p-5 ${
-                    isCurrent ? "border-indigo-600 bg-indigo-50/40" : "border-slate-200 bg-white"
-                  }`}
-                >
-                  <p className="text-sm font-semibold text-slate-950">{p.name}</p>
-                  <p className="mt-1 text-2xl font-bold text-slate-950">
-                    {p.price}
-                    <span className="text-xs font-normal text-slate-500">/mo</span>
-                  </p>
-                  <p className="mt-2 text-xs text-slate-600">{p.quota}</p>
-                  <button
-                    type="button"
-                    disabled={isCurrent}
-                    onClick={() => {
-                      const priceId =
-                        p.id === "pro"
-                          ? billing?.prices?.pro
-                          : p.id === "ai"
-                          ? billing?.prices?.ai
-                          : p.id === "agency"
-                          ? billing?.prices?.agency
-                          : null;
-                      if (
-                        priceId &&
-                        billing?.workspaceId &&
-                        openPaddleCheckout(priceId, billing.workspaceId, userEmail)
-                      ) {
-                        return;
-                      }
-                      showToast(
-                        `Configure VITE_PADDLE_CLIENT_TOKEN & PADDLE_PRICE_${p.id.toUpperCase()} to launch Paddle Checkout`
-                      );
-                    }}
-                    className={`mt-4 w-full rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                      isCurrent
-                        ? "bg-indigo-100 text-indigo-700"
-                        : "bg-slate-950 text-white hover:bg-slate-800"
-                    }`}
-                  >
-                    {isCurrent ? "Current Plan" : `Switch to ${p.name}`}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+          <BillingPlans
+            apiUrl={apiUrl}
+            token={token}
+            isLive={isLive}
+            billing={billing}
+            onToast={showToast}
+            onChanged={() => void syncLive(apiUrl, token)}
+          />
         </div>
       )}
 
@@ -1844,6 +1901,10 @@ export function DashboardView() {
               )}
             </div>
           </form>
+
+          <WorkspaceSwitcher apiUrl={apiUrl} token={token} isLive={isLive} onToast={showToast} />
+
+          <ApiKeysCard apiUrl={apiUrl} token={token} isLive={isLive} onToast={showToast} />
 
           {/* Workspace Team & Roles */}
           <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-2">
@@ -2224,7 +2285,7 @@ export function DashboardView() {
                       onChange={(e) =>
                         setEditingForm({ ...editingForm, notionDatabaseId: e.target.value })
                       }
-                      placeholder="Notion Database ID (32-char hex)"
+                      placeholder="Notion Database ID or link"
                       className="w-full rounded-lg border border-[#d6d2c7] bg-white px-3 py-1.5 text-xs"
                     />
                     <input
@@ -2244,6 +2305,89 @@ export function DashboardView() {
                 </div>
               </div>
 
+              <div className="space-y-2.5 rounded-xl border border-[#e7e4dc] bg-[#faf9f6] p-3.5 text-xs text-[#36342f]">
+                <p className="font-semibold text-[#171614]">Spam Protection &amp; AI Triage</p>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={editingForm.honeypotEnabled}
+                    onChange={(e) =>
+                      setEditingForm({ ...editingForm, honeypotEnabled: e.target.checked })
+                    }
+                    className="accent-[#171614]"
+                  />
+                  Honeypot
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={editingForm.turnstileEnabled}
+                    onChange={(e) =>
+                      setEditingForm({ ...editingForm, turnstileEnabled: e.target.checked })
+                    }
+                    className="accent-[#171614]"
+                  />
+                  Require a CAPTCHA (your page must include its widget)
+                </label>
+                {editingForm.turnstileEnabled && (
+                  <select
+                    aria-label="CAPTCHA provider"
+                    value={editingForm.captchaProvider ?? "turnstile"}
+                    onChange={(e) =>
+                      setEditingForm({
+                        ...editingForm,
+                        captchaProvider: e.target.value as FormItem["captchaProvider"],
+                        turnstileSecret: "",
+                        hasTurnstileSecret: false,
+                      })
+                    }
+                    className="w-full rounded-lg border border-[#d6d2c7] bg-white px-3 py-1.5 text-xs"
+                  >
+                    <option value="turnstile">Cloudflare Turnstile</option>
+                    <option value="hcaptcha">hCaptcha</option>
+                    <option value="recaptcha">Google reCAPTCHA v3</option>
+                  </select>
+                )}
+                {editingForm.turnstileEnabled && (
+                  <input
+                    type="password"
+                    value={editingForm.turnstileSecret ?? ""}
+                    onChange={(e) =>
+                      setEditingForm({ ...editingForm, turnstileSecret: e.target.value })
+                    }
+                    aria-label="CAPTCHA Secret Key"
+                    placeholder={
+                      editingForm.hasTurnstileSecret
+                        ? "Secret Key (saved — enter to replace)"
+                        : "Secret Key from your CAPTCHA provider"
+                    }
+                    className="w-full rounded-lg border border-[#d6d2c7] bg-white px-3 py-1.5 text-xs"
+                  />
+                )}
+                <label
+                  className={`flex items-center gap-2 ${
+                    billing?.limits.aiTriage ? "text-[#36342f]" : "text-[#8c8980]"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={editingForm.aiTriageEnabled}
+                    disabled={!billing?.limits.aiTriage && !editingForm.aiTriageEnabled}
+                    onChange={(e) =>
+                      setEditingForm({ ...editingForm, aiTriageEnabled: e.target.checked })
+                    }
+                    className="accent-[#171614]"
+                  />
+                  Gemini AI Triage (AI Lead plan and up)
+                </label>
+              </div>
+
+              <FormDeliverySettings
+                form={editingForm}
+                limits={billing?.limits}
+                onChange={(patch) => setEditingForm((prev) => (prev ? { ...prev, ...patch } : prev))}
+              />
+
               <div className="space-y-2.5 rounded-xl border border-[#fde047] bg-[#fefce8] p-3.5">
                 <p className="text-xs font-bold text-[#713f12]">
                   Agency White-Label Client Portal
@@ -2261,7 +2405,7 @@ export function DashboardView() {
                           setGeneratedPortalUrl(res.portalUrl);
                           showToast("Magic-link portal generated!");
                         } catch {
-                          showToast("Failed to generate portal link");
+                          showToast("Could not generate a link. Client portals need the Agency plan.");
                         }
                       } else {
                         setGeneratedPortalUrl(

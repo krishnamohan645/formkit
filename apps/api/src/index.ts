@@ -1,12 +1,14 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, like, lt, lte, notLike, or, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "@getformkit/db/schema";
 import {
   PLAN_LIMITS,
   type PlanId,
   type RoutingRule,
+  billingPlanSchema,
+  createApiKeySchema,
   createFormSchema,
   createWebhookSchema,
   inviteTeamMemberSchema,
@@ -40,7 +42,17 @@ import {
   verifyTurnstile,
 } from "./lib/spam.js";
 import { deliverWebhookAttempt, type WebhookPayload } from "./lib/webhooks.js";
-import { mapPaddlePriceToPlan, verifyPaddleSignature } from "./lib/billing.js";
+import {
+  cancelAtPeriodEnd,
+  changeSubscriptionPlan,
+  classifyStatus,
+  createCheckout,
+  createPortalSession,
+  getProductId,
+  getSubscription,
+  mapProductToPlan,
+  verifyDodoSignature,
+} from "./lib/billing.js";
 import {
   sendDiscordAlert,
   sendNotionPage,
@@ -67,6 +79,15 @@ import {
   logSubmissionEvent,
   recordSpamFingerprints,
 } from "./lib/reputation.js";
+import {
+  formLimitError,
+  getPlanLimits,
+  hasRole,
+  requiredRoleForWrite,
+  webhookLimitError,
+  type Role,
+} from "./lib/access.js";
+import { decryptSecret, encryptSecret, isEncrypted } from "./lib/secrets.js";
 import { evaluateRoutingRules, findBlockedKeyword } from "./lib/rules.js";
 import {
   buildAnalyticsOverview,
@@ -123,6 +144,8 @@ app.use("/auth/signup", rateLimit("auth", 10, 15 * 60_000));
 app.use("/auth/login", rateLimit("auth", 10, 15 * 60_000));
 app.use("/auth/request-reset", rateLimit("auth", 10, 15 * 60_000));
 app.use("/auth/reset-password", rateLimit("auth", 10, 15 * 60_000));
+app.use("/auth/resend-verification", rateLimit("auth", 10, 15 * 60_000));
+app.use("/auth/verify-email/*", rateLimit("verify", 30, 15 * 60_000));
 app.use("/portal/*", rateLimit("portal", 60, 60_000));
 app.use("/public/*", rateLimit("public", 60, 60_000));
 
@@ -177,13 +200,25 @@ app.use(
   })
 );
 
+// Team roles: viewers are read-only, editors work with leads and forms, admins manage the workspace
+app.use("/v1/*", async (c, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(c.req.method)) return next();
+  const auth = await requireAuth(c);
+  if (!auth) return c.json({ error: "Unauthorized" }, 401);
+  const required = requiredRoleForWrite(c.req.method, c.req.path);
+  if (!hasRole(auth.role, required)) {
+    return c.json({ error: `Your ${auth.role} role cannot do this. Ask an ${required} for help.` }, 403);
+  }
+  return next();
+});
+
 app.use("/mcp", rateLimit("mcp", 60, 60_000));
 app.use(
   "/mcp",
   cors({
     origin: "*",
-    allowMethods: ["POST", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization"],
+    allowMethods: ["GET", "POST", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Authorization", "Accept", "Mcp-Protocol-Version", "Mcp-Session-Id"],
   })
 );
 
@@ -195,9 +230,112 @@ app.get("/health", (c) =>
 // Auth (<60s onboarding: signup creates User + Workspace + API Key + Session)
 // ---------------------------------------------------------------------------
 
+async function sendVerificationEmail(
+  c: import("hono").Context<{ Bindings: Env }>,
+  user: { id: string; email: string }
+) {
+  const db = drizzle(c.env.DB, { schema });
+  const rawToken = generatePrefixedToken("evf", 24);
+  const nowMs = Date.now();
+  await db.insert(schema.verificationTokens).values({
+    id: generateId(),
+    type: "email_verify",
+    userId: user.id,
+    tokenHash: await sha256Hex(rawToken),
+    expiresAt: nowMs + 24 * HOUR_MS,
+    createdAt: nowMs,
+  });
+
+  const link = `${new URL(c.req.url).origin}/auth/verify-email/${rawToken}`;
+  return sendEmail(c.env, {
+    to: user.email,
+    subject: "Verify your GetFormKit email address",
+    text: `Confirm this is your email address:\n\n${link}\n\nThis link expires in 24 hours. If you did not create a GetFormKit account, ignore this email.`,
+    html: `<p>Confirm this is your email address:</p><p><a href="${link}">Verify email address</a></p><p>This link expires in 24 hours. If you did not create a GetFormKit account, ignore this email.</p>`,
+  });
+}
+
+/**
+ * Call when someone proves they own the email of an account that was never verified.
+ * Whoever created it may not be the owner, so every other way into it is removed first.
+ */
+async function claimUnverifiedAccount(
+  db: ReturnType<typeof drizzle<typeof schema>>,
+  user: { id: string; workspaceId: string }
+) {
+  await db.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
+  await db.delete(schema.apiKeys).where(eq(schema.apiKeys.workspaceId, user.workspaceId));
+  await db
+    .delete(schema.workspaceMembers)
+    .where(eq(schema.workspaceMembers.workspaceId, user.workspaceId));
+  await db.update(schema.users).set({ emailVerified: true }).where(eq(schema.users.id, user.id));
+}
+
+function verifyPage(title: string, body: string): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>${title}</title></head><body style="font-family:system-ui,sans-serif;padding:48px 24px;text-align:center;background:#faf9f6;color:#171614;"><h1>${title}</h1>${body}</body></html>`;
+}
+
+async function findEmailVerifyToken(db: ReturnType<typeof drizzle<typeof schema>>, rawToken: string) {
+  const row = await db.query.verificationTokens.findFirst({
+    where: and(
+      eq(schema.verificationTokens.tokenHash, await sha256Hex(rawToken)),
+      eq(schema.verificationTokens.type, "email_verify")
+    ),
+  });
+  return row && row.userId && !row.usedAt && row.expiresAt > Date.now() ? row : null;
+}
+
+const VERIFY_LINK_INVALID = verifyPage(
+  "Link expired",
+  "<p>This verification link is invalid, expired, or already used. Sign in to send a new one.</p>"
+);
+
+// Opening the link only shows a button: mail scanners follow links and must not verify an account
+app.get("/auth/verify-email/:token", async (c) => {
+  const db = drizzle(c.env.DB, { schema });
+  if (!(await findEmailVerifyToken(db, c.req.param("token")))) return c.html(VERIFY_LINK_INVALID, 400);
+  return c.html(
+    verifyPage(
+      "Verify your email",
+      `<p>Only continue if you created this GetFormKit account.</p><form method="post"><button type="submit" style="margin-top:16px;padding:12px 20px;border:0;border-radius:8px;background:#171614;color:#fff;font-size:15px;font-weight:600;cursor:pointer;">Verify my email</button></form>`
+    )
+  );
+});
+
+app.post("/auth/verify-email/:token", async (c) => {
+  const db = drizzle(c.env.DB, { schema });
+  const row = await findEmailVerifyToken(db, c.req.param("token"));
+  if (!row?.userId) return c.html(VERIFY_LINK_INVALID, 400);
+
+  await db.update(schema.users).set({ emailVerified: true }).where(eq(schema.users.id, row.userId));
+  await db
+    .update(schema.verificationTokens)
+    .set({ usedAt: Date.now() })
+    .where(eq(schema.verificationTokens.id, row.id));
+
+  const appUrl = (c.env.APP_URL || "http://localhost:5173").replace(/\/$/, "");
+  return c.html(verifyPage("Email verified", `<p><a href="${appUrl}/dashboard">Open your dashboard</a></p>`));
+});
+
+app.post("/auth/resend-verification", async (c) => {
+  const auth = await requireAuth(c);
+  if (!auth?.userId) return c.json({ error: "Unauthorized" }, 401);
+
+  const db = drizzle(c.env.DB, { schema });
+  const user = await db.query.users.findFirst({ where: eq(schema.users.id, auth.userId) });
+  if (!user) return c.json({ error: "User not found" }, 404);
+  if (user.emailVerified) return c.json({ ok: true, alreadyVerified: true });
+
+  const result = await sendVerificationEmail(c, user);
+  if (result.status !== "sent") {
+    return c.json({ error: "The email could not be sent. Please try again later." }, 502);
+  }
+  return c.json({ ok: true });
+});
+
 app.post("/auth/signup", async (c) => {
   if (!SIGNUPS_OPEN) {
-    return c.json({ error: "Signups are coming soon." }, 403);
+    return c.json({ error: "New signups are closed right now." }, 403);
   }
 
   const parsed = signupSchema.safeParse(await c.req.json().catch(() => null));
@@ -239,6 +377,7 @@ app.post("/auth/signup", async (c) => {
     emailVerified: false,
     createdAt: nowMs,
   });
+  c.executionCtx.waitUntil(sendVerificationEmail(c, { id: userId, email }));
 
   // Auto-provision an API key so developers can start calling /v1 immediately
   const rawApiKey = generatePrefixedToken("gfk_live", 20);
@@ -359,7 +498,12 @@ app.get("/auth/me", async (c) => {
 
 async function requireAuth(
   c: import("hono").Context<{ Bindings: Env }>
-): Promise<{ type: "session" | "api_key"; workspaceId: string; userId: string | null } | null> {
+): Promise<{
+  type: "session" | "api_key";
+  workspaceId: string;
+  userId: string | null;
+  role: Role;
+} | null> {
   const authHeader = c.req.header("authorization") || "";
   if (!authHeader.startsWith("Bearer ")) return null;
   const token = authHeader.slice(7).trim();
@@ -373,7 +517,23 @@ async function requireAuth(
       where: eq(schema.sessions.tokenHash, tokenHash),
     });
     if (!session || session.expiresAt < Date.now()) return null;
-    return { type: "session", workspaceId: session.workspaceId, userId: session.userId };
+
+    // Re-check membership on every request so removed members and role changes apply immediately
+    const user = await db.query.users.findFirst({ where: eq(schema.users.id, session.userId) });
+    if (!user) return null;
+    let role: Role = "owner";
+    if (user.workspaceId !== session.workspaceId) {
+      const membership = await db.query.workspaceMembers.findFirst({
+        where: and(
+          eq(schema.workspaceMembers.workspaceId, session.workspaceId),
+          eq(schema.workspaceMembers.email, user.email.toLowerCase()),
+          eq(schema.workspaceMembers.status, "active")
+        ),
+      });
+      if (!membership || !user.emailVerified) return null;
+      role = membership.role as Role;
+    }
+    return { type: "session", workspaceId: session.workspaceId, userId: session.userId, role };
   }
 
   const keyRecord = await db.query.apiKeys.findFirst({
@@ -388,7 +548,7 @@ async function requireAuth(
       .where(eq(schema.apiKeys.id, keyRecord.id))
   );
 
-  return { type: "api_key", workspaceId: keyRecord.workspaceId, userId: null };
+  return { type: "api_key", workspaceId: keyRecord.workspaceId, userId: null, role: "admin" };
 }
 
 // ---------------------------------------------------------------------------
@@ -428,6 +588,8 @@ async function handleSubmit(
         if (typeof value === "string") {
           raw[key] = value;
         } else {
+          // Browsers send an empty, unnamed file for file inputs left blank
+          if (!value.name && value.size === 0) continue;
           if (value.size > MAX_UPLOAD_BYTES) {
             return c.json({ success: false, message: `File ${value.name} exceeds 10 MB limit.` }, 413);
           }
@@ -511,7 +673,12 @@ async function handleSubmit(
   // Domain allowlist check
   const origin = c.req.header("origin") || c.req.header("referer") || null;
   const allowedDomains = JSON.parse(form.allowedDomainsJson || "[]") as string[];
-  if (allowedDomains.length > 0 && origin) {
+  if (allowedDomains.length > 0) {
+    if (!origin) {
+      return c.json({ success: false, message: "Origin domain is not allowed for this form." }, 403);
+    }
+    // Our own hosted form pages always work, whatever the allowlist says
+    if (c.env.APP_URL) allowedDomains.push(new URL(c.env.APP_URL).hostname);
     try {
       const hostname = new URL(origin).hostname.toLowerCase();
       const allowed = allowedDomains.some(
@@ -547,12 +714,30 @@ async function handleSubmit(
   const userAgent = c.req.header("user-agent") || null;
 
   // Turnstile / hCaptcha / Google reCAPTCHA v3 verification
-  const turnstileSecret = form.turnstileSecretEncrypted || c.env.TURNSTILE_SECRET_KEY;
-  if (form.turnstileEnabled && turnstileSecret) {
-    if (!parsed.turnstileToken) {
-      return c.json({ success: false, message: "Missing Turnstile verification token." }, 400);
+  const ownCaptchaSecret = await decryptSecret(c.env, form.turnstileSecretEncrypted);
+  const captcha =
+    form.captchaProvider === "hcaptcha"
+      ? { label: "hCaptcha", token: parsed.hcaptchaToken, secret: ownCaptchaSecret || c.env.HCAPTCHA_SECRET_KEY }
+      : form.captchaProvider === "recaptcha"
+        ? { label: "reCAPTCHA", token: parsed.recaptchaToken, secret: ownCaptchaSecret || c.env.RECAPTCHA_SECRET_KEY }
+        : { label: "Turnstile", token: parsed.turnstileToken, secret: ownCaptchaSecret || c.env.TURNSTILE_SECRET_KEY };
+  if (form.turnstileEnabled && captcha.secret) {
+    if (!captcha.token && !parsed.turnstileToken) {
+      return c.json({ success: false, message: `Missing ${captcha.label} verification token.` }, 400);
     }
-    const ok = await verifyTurnstile(turnstileSecret, parsed.turnstileToken, ipAddress);
+    let ok = false;
+    if (captcha.token) {
+      ok =
+        form.captchaProvider === "hcaptcha"
+          ? await verifyHCaptcha(captcha.secret, captcha.token, ipAddress)
+          : form.captchaProvider === "recaptcha"
+            ? (await verifyRecaptchaV3(captcha.secret, captcha.token, ipAddress)).ok
+            : await verifyTurnstile(captcha.secret, captcha.token, ipAddress);
+    }
+    // Hosted form pages always use the platform Turnstile widget, whatever the form's own setup is
+    if (!ok && parsed.turnstileToken && c.env.TURNSTILE_SECRET_KEY) {
+      ok = await verifyTurnstile(c.env.TURNSTILE_SECRET_KEY, parsed.turnstileToken, ipAddress);
+    }
     if (!ok) {
       return c.json({ success: false, message: "Spam verification failed." }, 403);
     }
@@ -613,9 +798,6 @@ async function handleSubmit(
       aiIntent: "spam",
     };
   }
-  if (ruleResult.forceUrgent) {
-    triage = { ...triage, aiUrgency: 10 };
-  }
 
   // Privacy-safe SHA-256 hashes (one-way; zero raw PII shared across tenants)
   const ipHash = await hashClientIp(ipAddress);
@@ -666,23 +848,44 @@ async function handleSubmit(
     }
   }
 
+  // Rules outrank the AI score
+  if (ruleResult.forceUrgent) triage = { ...triage, aiUrgency: 10 };
+
   const submissionId = generateId();
   const nowMs = Date.now();
   const status = triage.isSpam ? "spam" : "inbox";
 
   // Store uploaded files in Cloudflare R2 when bucket is bound & plan allows uploads
-  if (pendingFiles.length > 0 && c.env.UPLOADS && limits.fileUploads && status === "inbox") {
-    for (const item of pendingFiles) {
-      const objectKey = `submissions/${workspace.id}/${submissionId}/${item.safeName}`;
-      await c.env.UPLOADS.put(objectKey, await item.file.arrayBuffer(), {
-        httpMetadata: { contentType: item.file.type || "application/octet-stream" },
-      });
-      parsed.data[item.field] = {
-        filename: item.safeName,
-        size: item.file.size,
-        type: item.file.type,
-        url: `/v1/files/${submissionId}/${item.safeName}`,
-      };
+  if (pendingFiles.length > 0) {
+    const skipReason = !limits.fileUploads
+      ? "not saved: file uploads need the Pro plan"
+      : !c.env.UPLOADS
+        ? "not saved: file storage is not configured"
+        : status === "spam"
+          ? "not saved: marked as spam"
+          : null;
+    if (skipReason && status === "inbox") {
+      console.error(JSON.stringify({ level: "warn", event: "uploads.skipped", formId: form.id, reason: skipReason }));
+    }
+
+    const filesByField = new Map<string, unknown[]>();
+    for (const [index, item] of pendingFiles.entries()) {
+      const info = { filename: item.safeName, size: item.file.size, type: item.file.type };
+      let entry: Record<string, unknown> = { ...info, note: skipReason };
+      if (!skipReason && c.env.UPLOADS) {
+        // The index keeps two attachments with the same name from overwriting each other
+        const storedName = `${index + 1}-${item.safeName}`;
+        await c.env.UPLOADS.put(
+          `submissions/${workspace.id}/${submissionId}/${storedName}`,
+          await item.file.arrayBuffer(),
+          { httpMetadata: { contentType: item.file.type || "application/octet-stream" } }
+        );
+        entry = { ...info, url: `/v1/files/${submissionId}/${storedName}` };
+      }
+      filesByField.set(item.field, [...(filesByField.get(item.field) ?? []), entry]);
+    }
+    for (const [field, entries] of filesByField) {
+      parsed.data[field] = entries.length === 1 ? entries[0] : entries;
     }
   }
 
@@ -841,7 +1044,7 @@ async function handleSubmit(
     backgroundTasks.push(
       sendEmail(c.env, {
         to: allRecipients,
-        cc: ccEmails,
+        cc: limits.maxRecipients > 1 ? ccEmails : [],
         replyTo: safeReplyTo,
         ...emailContent,
       }).then(async (result) => {
@@ -890,21 +1093,26 @@ async function handleSubmit(
       aiSummary: triage.aiSummary,
       data: parsed.data,
     };
-    if (form.slackWebhookUrl) {
-      backgroundTasks.push(sendSlackAlert(form.slackWebhookUrl, alertMsg));
+    const [slackUrl, discordUrl, telegramToken, notionKey] = await Promise.all([
+      decryptSecret(c.env, form.slackWebhookUrl),
+      decryptSecret(c.env, form.discordWebhookUrl),
+      decryptSecret(c.env, form.telegramBotToken),
+      decryptSecret(c.env, form.notionApiKey),
+    ]);
+    // Once a form has a Slack or Discord rule, that channel only gets submissions matching a rule
+    const slackAllowed = ruleResult.sendSlack || !routingRules.some((r) => r.action === "send_slack");
+    const discordAllowed = ruleResult.sendDiscord || !routingRules.some((r) => r.action === "send_discord");
+    if (slackUrl && slackAllowed) {
+      backgroundTasks.push(sendSlackAlert(slackUrl, alertMsg));
     }
-    if (form.discordWebhookUrl) {
-      backgroundTasks.push(sendDiscordAlert(form.discordWebhookUrl, alertMsg));
+    if (discordUrl && discordAllowed) {
+      backgroundTasks.push(sendDiscordAlert(discordUrl, alertMsg));
     }
-    if (form.telegramBotToken && form.telegramChatId) {
-      backgroundTasks.push(
-        sendTelegramAlert(form.telegramBotToken, form.telegramChatId, alertMsg)
-      );
+    if (telegramToken && form.telegramChatId) {
+      backgroundTasks.push(sendTelegramAlert(telegramToken, form.telegramChatId, alertMsg));
     }
-    if (form.notionApiKey && form.notionDatabaseId) {
-      backgroundTasks.push(
-        sendNotionPage(form.notionApiKey, form.notionDatabaseId, alertMsg)
-      );
+    if (notionKey && form.notionDatabaseId) {
+      backgroundTasks.push(sendNotionPage(notionKey, form.notionDatabaseId, alertMsg));
     }
   }
 
@@ -953,7 +1161,7 @@ async function handleSubmit(
         db,
         deliveryId,
         endpointUrl: endpoint.url,
-        signingSecret: endpoint.signingSecret,
+        signingSecret: (await decryptSecret(c.env, endpoint.signingSecret)) ?? "",
         payload,
         attemptCount: 0,
       })
@@ -1026,6 +1234,22 @@ app.get("/v1/forms", async (c) => {
     counts.set(row.formId, entry);
   }
 
+  // Chat webhook URLs are credentials, so viewers do not get them
+  const chatUrls = new Map(
+    await Promise.all(
+      formRows.map(async (f) => {
+        const visible = hasRole(auth.role, "editor");
+        return [
+          f.id,
+          {
+            slack: visible ? await decryptSecret(c.env, f.slackWebhookUrl) : null,
+            discord: visible ? await decryptSecret(c.env, f.discordWebhookUrl) : null,
+          },
+        ] as const;
+      })
+    )
+  );
+
   return c.json({
     data: formRows.map((f) => ({
       id: f.id,
@@ -1045,6 +1269,8 @@ app.get("/v1/forms", async (c) => {
       blockedKeywords: JSON.parse(f.blockedKeywordsJson || "[]"),
       routingRules: JSON.parse(f.routingRulesJson || "[]"),
       turnstileEnabled: f.turnstileEnabled,
+      captchaProvider: f.captchaProvider,
+      hasTurnstileSecret: Boolean(f.turnstileSecretEncrypted),
       aiTriageEnabled: f.aiTriageEnabled,
       thankYouTitle: f.thankYouTitle || "",
       thankYouMessage: f.thankYouMessage || "",
@@ -1053,8 +1279,8 @@ app.get("/v1/forms", async (c) => {
       autoresponderEnabled: f.autoresponderEnabled,
       autoresponderSubject: f.autoresponderSubject || "",
       autoresponderBody: f.autoresponderBody || "",
-      slackWebhookUrl: f.slackWebhookUrl || "",
-      discordWebhookUrl: f.discordWebhookUrl || "",
+      slackWebhookUrl: chatUrls.get(f.id)?.slack || "",
+      discordWebhookUrl: chatUrls.get(f.id)?.discord || "",
       telegramChatId: f.telegramChatId || "",
       hasTelegramToken: Boolean(f.telegramBotToken),
       notionDatabaseId: f.notionDatabaseId || "",
@@ -1076,6 +1302,9 @@ app.post("/v1/forms", async (c) => {
   }
 
   const db = drizzle(c.env.DB, { schema });
+  const limitError = await formLimitError(db, auth.workspaceId);
+  if (limitError) return c.json({ error: limitError }, 403);
+
   const nowMs = Date.now();
   const id = generateId();
   const accessKey = generateId();
@@ -1248,6 +1477,10 @@ app.post("/auth/reset-password", async (c) => {
     return c.json({ error: "Reset token is invalid or expired." }, 400);
   }
 
+  // The reset link was emailed, so using it also proves ownership of the address
+  const resetUser = await db.query.users.findFirst({ where: eq(schema.users.id, tokenRow.userId) });
+  if (resetUser && !resetUser.emailVerified) await claimUnverifiedAccount(db, resetUser);
+
   const newHash = await hashPassword(body.password);
   await db.update(schema.users).set({ passwordHash: newHash }).where(eq(schema.users.id, tokenRow.userId));
   await db
@@ -1273,6 +1506,10 @@ app.post("/v1/forms/:formId/portal", async (c) => {
     where: and(eq(schema.forms.id, formId), eq(schema.forms.workspaceId, auth.workspaceId)),
   });
   if (!form) return c.json({ error: "Form not found" }, 404);
+
+  if (!(await getPlanLimits(db, auth.workspaceId)).whiteLabelPortal) {
+    return c.json({ error: "Client portals require the Agency plan ($59/mo)." }, 403);
+  }
 
   const portalToken = generatePrefixedToken("ptk", 24);
   await db
@@ -1337,6 +1574,19 @@ app.get("/portal/:token", async (c) => {
   });
 });
 
+// "Powered by GetFormKit" link: counts the click in Workers Logs, then opens the site.
+// Logs only which page type it came from, nothing about the visitor or the form.
+app.get("/go/powered-by", (c) => {
+  const from = c.req.query("from") === "thank-you" ? "thank-you" : "hosted-form";
+  console.log(JSON.stringify({ event: "powered_by_click", from }));
+  const target = new URL(c.env.APP_URL || "http://localhost:5173");
+  target.searchParams.set("utm_source", "powered_by");
+  target.searchParams.set("utm_medium", "referral");
+  target.searchParams.set("utm_campaign", from);
+  c.header("Cache-Control", "no-store");
+  return c.redirect(target.toString(), 302);
+});
+
 // Public safe schema endpoint for Hosted Forms (`/?form=<accessKey>`) & iframe embeds
 app.get("/public/form/:accessKey", async (c) => {
   const accessKey = c.req.param("accessKey");
@@ -1359,6 +1609,7 @@ app.get("/public/form/:accessKey", async (c) => {
     redirectUrl: form.redirectUrl || null,
     honeypotEnabled: form.honeypotEnabled,
     turnstileEnabled: form.turnstileEnabled,
+    hideBranding: form.hideBranding && (await getPlanLimits(db, workspace.id)).whiteLabelPortal,
     fields: JSON.parse(form.fieldsJson || "[]"),
   });
 });
@@ -1414,7 +1665,7 @@ async function issueOAuthSession(
   let user = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
   let workspaceId: string;
 
-  // Existing users can still sign in with OAuth; new accounts wait until signups open.
+  // Existing users can still sign in with OAuth; new accounts need signups to be open.
   if (!user && !SIGNUPS_OPEN) {
     const appUrl = (c.env.APP_URL || "http://localhost:5173").replace(/\/$/, "");
     return c.redirect(`${appUrl}/dashboard`, 302);
@@ -1458,6 +1709,14 @@ async function issueOAuthSession(
     user = await db.query.users.findFirst({ where: eq(schema.users.id, userId) });
   } else {
     workspaceId = user.workspaceId;
+    if (!user.emailVerified) {
+      await claimUnverifiedAccount(db, user);
+      // The old password may belong to someone else; the owner can set a new one by email
+      await db
+        .update(schema.users)
+        .set({ passwordHash: await hashPassword(generatePrefixedToken("oauth", 24)) })
+        .where(eq(schema.users.id, user.id));
+    }
   }
 
   const sessionToken = generatePrefixedToken("gfs", 24);
@@ -1507,8 +1766,14 @@ app.get("/auth/oauth/google/callback", async (c) => {
     headers: { authorization: `Bearer ${tokenData.access_token}` },
   });
   if (!userRes.ok) return c.json({ error: "Failed to fetch Google profile." }, 401);
-  const profile = (await userRes.json()) as { email?: string; name?: string };
-  if (!profile.email) return c.json({ error: "Google account has no email." }, 400);
+  const profile = (await userRes.json()) as {
+    email?: string;
+    email_verified?: boolean;
+    name?: string;
+  };
+  if (!profile.email || profile.email_verified !== true) {
+    return c.json({ error: "Your Google account needs a verified email address." }, 400);
+  }
 
   return issueOAuthSession(c, { email: profile.email, name: profile.name || "User" });
 });
@@ -1563,12 +1828,13 @@ app.get("/auth/oauth/github/callback", async (c) => {
   ]);
   if (!userRes.ok) return c.json({ error: "Failed to fetch GitHub profile." }, 401);
   const userProfile = (await userRes.json()) as { name?: string; login?: string; email?: string | null };
-  let email = userProfile.email || null;
-  if (!email && emailsRes.ok) {
+  // Only trust addresses GitHub has verified: anyone can add someone else's address to their account
+  let email: string | null = null;
+  if (emailsRes.ok) {
     const emails = (await emailsRes.json()) as Array<{ email: string; primary: boolean; verified: boolean }>;
-    email = emails.find((e) => e.primary && e.verified)?.email || emails[0]?.email || null;
+    email = (emails.find((e) => e.primary && e.verified) ?? emails.find((e) => e.verified))?.email ?? null;
   }
-  if (!email) return c.json({ error: "GitHub account has no accessible email." }, 400);
+  if (!email) return c.json({ error: "Your GitHub account needs a verified email address." }, 400);
 
   return issueOAuthSession(c, { email, name: userProfile.name || userProfile.login || "User" });
 });
@@ -1589,6 +1855,17 @@ app.patch("/v1/forms/:formId", async (c) => {
   });
   if (!existing) return c.json({ error: "Form not found" }, 404);
 
+  if (parsed.data.extraRecipients?.length || parsed.data.ccEmails?.length) {
+    const { maxRecipients, name } = await getPlanLimits(db, auth.workspaceId);
+    if (maxRecipients === 1) {
+      return c.json({ error: "Extra recipients and CC require the Pro plan or higher." }, 403);
+    }
+    if ((parsed.data.extraRecipients?.length ?? 0) + 1 > maxRecipients) {
+      return c.json({ error: `The ${name} plan allows ${maxRecipients} recipients per form.` }, 403);
+    }
+  }
+
+  const seal = async (value: string | null) => (value ? encryptSecret(c.env, value) : null);
   const updates: Record<string, unknown> = { updatedAt: Date.now() };
   if (parsed.data.name !== undefined) updates.name = parsed.data.name;
   if (parsed.data.notifyEmail !== undefined) {
@@ -1620,6 +1897,14 @@ app.patch("/v1/forms/:formId", async (c) => {
     updates.routingRulesJson = JSON.stringify(parsed.data.routingRules);
   }
   if (parsed.data.turnstileEnabled !== undefined) updates.turnstileEnabled = parsed.data.turnstileEnabled;
+  if (parsed.data.captchaProvider !== undefined) {
+    updates.captchaProvider = parsed.data.captchaProvider;
+    // A saved secret belongs to the old provider
+    if (parsed.data.captchaProvider !== existing.captchaProvider) updates.turnstileSecretEncrypted = null;
+  }
+  if (parsed.data.turnstileSecret !== undefined) {
+    updates.turnstileSecretEncrypted = await seal(parsed.data.turnstileSecret);
+  }
   if (parsed.data.aiTriageEnabled !== undefined) updates.aiTriageEnabled = parsed.data.aiTriageEnabled;
   if (parsed.data.autoresponderEnabled !== undefined) {
     updates.autoresponderEnabled = parsed.data.autoresponderEnabled;
@@ -1634,22 +1919,22 @@ app.patch("/v1/forms/:formId", async (c) => {
     if (parsed.data.slackWebhookUrl && !isSafeExternalUrl(parsed.data.slackWebhookUrl, true)) {
       return c.json({ error: "Invalid or unsafe Slack webhook URL (must be public HTTPS)." }, 400);
     }
-    updates.slackWebhookUrl = parsed.data.slackWebhookUrl || null;
+    updates.slackWebhookUrl = await seal(parsed.data.slackWebhookUrl);
   }
   if (parsed.data.discordWebhookUrl !== undefined) {
     if (parsed.data.discordWebhookUrl && !isSafeExternalUrl(parsed.data.discordWebhookUrl, true)) {
       return c.json({ error: "Invalid or unsafe Discord webhook URL (must be public HTTPS)." }, 400);
     }
-    updates.discordWebhookUrl = parsed.data.discordWebhookUrl || null;
+    updates.discordWebhookUrl = await seal(parsed.data.discordWebhookUrl);
   }
   if (parsed.data.telegramBotToken !== undefined) {
-    updates.telegramBotToken = parsed.data.telegramBotToken || null;
+    updates.telegramBotToken = await seal(parsed.data.telegramBotToken);
   }
   if (parsed.data.telegramChatId !== undefined) {
     updates.telegramChatId = parsed.data.telegramChatId || null;
   }
   if (parsed.data.notionApiKey !== undefined) {
-    updates.notionApiKey = parsed.data.notionApiKey || null;
+    updates.notionApiKey = await seal(parsed.data.notionApiKey);
   }
   if (parsed.data.notionDatabaseId !== undefined) {
     updates.notionDatabaseId = parsed.data.notionDatabaseId || null;
@@ -1686,6 +1971,45 @@ app.patch("/v1/forms/:formId", async (c) => {
   return c.json({ id: existing.id, updated: true });
 });
 
+/** Removes the R2 files of every submission matching the filter. Call before deleting the rows. */
+async function deleteUploads(
+  env: Env,
+  db: ReturnType<typeof drizzle<typeof schema>>,
+  workspaceId: string,
+  filter: SQL | undefined
+) {
+  if (!env.UPLOADS) return;
+  const rows = await db
+    .select({ id: schema.submissions.id, payloadJson: schema.submissions.payloadJson })
+    .from(schema.submissions)
+    .where(and(filter, like(schema.submissions.payloadJson, "%/v1/files/%")));
+  const keys = rows.flatMap((row) =>
+    [...row.payloadJson.matchAll(/\/v1\/files\/([\w-]+)\/([\w.-]+)/g)]
+      .filter((m) => m[1] === row.id)
+      .map((m) => `submissions/${workspaceId}/${row.id}/${m[2]}`)
+  );
+  for (let i = 0; i < keys.length; i += 1000) {
+    await env.UPLOADS.delete(keys.slice(i, i + 1000));
+  }
+}
+
+app.delete("/v1/submissions/:id", async (c) => {
+  const auth = await requireAuth(c);
+  if (!auth) return c.json({ error: "Unauthorized" }, 401);
+
+  const db = drizzle(c.env.DB, { schema });
+  const match = and(
+    eq(schema.submissions.id, c.req.param("id")),
+    eq(schema.submissions.workspaceId, auth.workspaceId)
+  );
+  const existing = await db.query.submissions.findFirst({ where: match });
+  if (!existing) return c.json({ error: "Submission not found" }, 404);
+
+  await deleteUploads(c.env, db, auth.workspaceId, match);
+  await db.delete(schema.submissions).where(match);
+  return c.json({ deleted: true, id: existing.id });
+});
+
 app.delete("/v1/forms/:formId", async (c) => {
   const auth = await requireAuth(c);
   if (!auth) return c.json({ error: "Unauthorized" }, 401);
@@ -1697,9 +2021,18 @@ app.delete("/v1/forms/:formId", async (c) => {
   });
   if (!existing) return c.json({ error: "Form not found" }, 404);
 
+  await deleteUploads(c.env, db, auth.workspaceId, eq(schema.submissions.formId, existing.id));
   await db.delete(schema.forms).where(eq(schema.forms.id, existing.id));
   return c.json({ deleted: true, id: existing.id });
 });
+
+/** Keyset pagination for the newest-first (createdAt, id) ordering */
+function olderThan(createdAt: number, id: string) {
+  return or(
+    lt(schema.submissions.createdAt, createdAt),
+    and(eq(schema.submissions.createdAt, createdAt), lt(schema.submissions.id, id))
+  );
+}
 
 app.get("/v1/submissions/export", async (c) => {
   const auth = await requireAuth(c);
@@ -1708,17 +2041,12 @@ app.get("/v1/submissions/export", async (c) => {
   const format = (c.req.query("format") || "csv").toLowerCase();
   const db = drizzle(c.env.DB, { schema });
 
-  const [rows, formRows] = await Promise.all([
-    db.query.submissions.findMany({
-      where: eq(schema.submissions.workspaceId, auth.workspaceId),
-      orderBy: [desc(schema.submissions.createdAt)],
-      limit: 1000,
-    }),
-    db.query.forms.findMany({ where: eq(schema.forms.workspaceId, auth.workspaceId) }),
-  ]);
+  const formRows = await db.query.forms.findMany({
+    where: eq(schema.forms.workspaceId, auth.workspaceId),
+  });
   const formNames = new Map(formRows.map((f) => [f.id, f.name]));
 
-  const normalized = rows.map((row) => ({
+  const normalize = (row: typeof schema.submissions.$inferSelect) => ({
     id: row.id,
     formName: formNames.get(row.formId) ?? "Unknown Form",
     status: row.status,
@@ -1730,10 +2058,46 @@ app.get("/v1/submissions/export", async (c) => {
     aiUrgency: row.aiUrgency,
     createdAt: new Date(row.createdAt).toISOString(),
     data: JSON.parse(row.payloadJson || "{}") as Record<string, unknown>,
-  }));
+  });
 
-  if (format === "json") {
-    return new Response(JSON.stringify(normalized, null, 2), {
+  // Stream page by page so large workspaces export fully without holding everything in memory
+  const pageSize = 500;
+  const isJson = format === "json";
+  const encoder = new TextEncoder();
+  let last: { createdAt: number; id: string } | null = null;
+  let first = true;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const rows: Array<typeof schema.submissions.$inferSelect> = await db.query.submissions.findMany({
+        where: and(
+          eq(schema.submissions.workspaceId, auth.workspaceId),
+          last ? olderThan(last.createdAt, last.id) : undefined
+        ),
+        orderBy: [desc(schema.submissions.createdAt), desc(schema.submissions.id)],
+        limit: pageSize,
+      });
+      const page = rows.map(normalize);
+      let chunk: string;
+      if (isJson) {
+        const items = page.map((item) => JSON.stringify(item)).join(",\n");
+        chunk = `${first ? "[\n" : items ? ",\n" : ""}${items}`;
+      } else {
+        const csv = submissionsToCsv(page);
+        // Only the first page keeps the header line
+        chunk = first ? csv : csv.slice(csv.indexOf("\n") === -1 ? csv.length : csv.indexOf("\n"));
+      }
+      const done = rows.length < pageSize;
+      if (done && isJson) chunk += "\n]";
+      controller.enqueue(encoder.encode(chunk));
+      first = false;
+      const tail = rows[rows.length - 1];
+      if (done || !tail) controller.close();
+      else last = { createdAt: tail.createdAt, id: tail.id };
+    },
+  });
+
+  if (isJson) {
+    return new Response(body, {
       headers: {
         "content-type": "application/json",
         "content-disposition": 'attachment; filename="getformkit-submissions.json"',
@@ -1741,7 +2105,7 @@ app.get("/v1/submissions/export", async (c) => {
     });
   }
 
-  return new Response(submissionsToCsv(normalized), {
+  return new Response(body, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": 'attachment; filename="getformkit-submissions.csv"',
@@ -1805,20 +2169,37 @@ app.get("/v1/submissions", async (c) => {
   if (formId) conditions.push(eq(schema.submissions.formId, formId));
   if (statusFilter) conditions.push(eq(schema.submissions.status, statusFilter));
 
-  const [rows, formRows] = await Promise.all([
-    db.query.submissions.findMany({
-      where: and(...conditions),
-      orderBy: [desc(schema.submissions.createdAt)],
-      limit,
-    }),
-    db.query.forms.findMany({
-      where: eq(schema.forms.workspaceId, auth.workspaceId),
-    }),
-  ]);
-
+  const formRows = await db.query.forms.findMany({
+    where: eq(schema.forms.workspaceId, auth.workspaceId),
+  });
   const formNames = new Map(formRows.map((f) => [f.id, f.name]));
 
+  const search = c.req.query("q")?.trim().toLowerCase().slice(0, 200);
+  if (search) {
+    const s = schema.submissions;
+    const matchingForms = formRows.filter((f) => f.name.toLowerCase().includes(search)).map((f) => f.id);
+    const match = or(
+      sql`instr(lower(coalesce(${s.subject}, '') || ' ' || coalesce(${s.fromName}, '') || ' ' || coalesce(${s.replyToEmail}, '') || ' ' || ${s.payloadJson}), ${search}) > 0`,
+      matchingForms.length > 0 ? inArray(s.formId, matchingForms.slice(0, 80)) : undefined
+    );
+    if (match) conditions.push(match);
+  }
+
+  const [cursorTime, cursorId] = (c.req.query("cursor") || "").split("_");
+  if (cursorId && Number.isFinite(Number(cursorTime))) {
+    const older = olderThan(Number(cursorTime), cursorId);
+    if (older) conditions.push(older);
+  }
+
+  const rows = await db.query.submissions.findMany({
+    where: and(...conditions),
+    orderBy: [desc(schema.submissions.createdAt), desc(schema.submissions.id)],
+    limit,
+  });
+  const lastRow = rows.length === limit ? rows[rows.length - 1] : undefined;
+
   return c.json({
+    nextCursor: lastRow ? `${lastRow.createdAt}_${lastRow.id}` : null,
     data: rows.map((row) => ({
       id: row.id,
       formId: row.formId,
@@ -2004,7 +2385,7 @@ app.get("/auth/accept-invite/:token", async (c) => {
 
   const appUrl = (c.env.APP_URL || "http://localhost:5173").replace(/\/$/, "");
   return c.html(
-    `<!doctype html><html><body style="font-family:system-ui,sans-serif;padding:48px;text-align:center;background:#faf9f6;color:#171614;"><h1>Invitation Accepted</h1><p>You now have <strong>${member.role}</strong> access. Sign in with <strong>${member.email}</strong> to switch into this workspace.</p><p><a href="${appUrl}/dashboard" style="display:inline-block;margin-top:16px;padding:10px 18px;border-radius:8px;background:#171614;color:#fff;text-decoration:none;font-weight:600;">Open Dashboard</a></p></body></html>`
+    `<!doctype html><html><body style="font-family:system-ui,sans-serif;padding:48px;text-align:center;background:#faf9f6;color:#171614;"><h1>Invitation Accepted</h1><p>You now have <strong>${member.role}</strong> access. Sign in with <strong>${member.email}</strong>, verify that address if asked, then pick this workspace under Account &amp; API.</p><p><a href="${appUrl}/dashboard" style="display:inline-block;margin-top:16px;padding:10px 18px;border-radius:8px;background:#171614;color:#fff;text-decoration:none;font-weight:600;">Open Dashboard</a></p></body></html>`
   );
 });
 
@@ -2021,7 +2402,7 @@ app.get("/v1/workspaces", async (c) => {
     where: eq(schema.workspaces.id, user?.workspaceId || auth.workspaceId),
   });
 
-  const memberships = user
+  const memberships = user?.emailVerified
     ? await db.query.workspaceMembers.findMany({
         where: and(
           eq(schema.workspaceMembers.email, user.email.toLowerCase()),
@@ -2059,6 +2440,9 @@ app.post("/v1/workspaces/switch", async (c) => {
   if (!user) return c.json({ error: "User not found" }, 404);
 
   let allowed = user.workspaceId === targetId;
+  if (!allowed && !user.emailVerified) {
+    return c.json({ error: "Verify your email address before joining another workspace." }, 403);
+  }
   if (!allowed) {
     const membership = await db.query.workspaceMembers.findFirst({
       where: and(
@@ -2099,6 +2483,74 @@ app.delete("/v1/team/:memberId", async (c) => {
   return c.json({ deleted: true, id: memberId });
 });
 
+// API keys: the raw key is returned once on creation; only its hash is stored.
+app.get("/v1/api-keys", async (c) => {
+  const auth = await requireAuth(c);
+  if (!auth) return c.json({ error: "Unauthorized" }, 401);
+
+  const db = drizzle(c.env.DB, { schema });
+  const rows = await db.query.apiKeys.findMany({
+    where: eq(schema.apiKeys.workspaceId, auth.workspaceId),
+    orderBy: [desc(schema.apiKeys.createdAt)],
+  });
+  return c.json({
+    data: rows.map((k) => ({
+      id: k.id,
+      name: k.name,
+      keyPrefix: k.keyPrefix,
+      lastUsedAt: k.lastUsedAt ? new Date(k.lastUsedAt).toISOString() : null,
+      createdAt: new Date(k.createdAt).toISOString(),
+    })),
+  });
+});
+
+app.post("/v1/api-keys", async (c) => {
+  const auth = await requireAuth(c);
+  if (!auth) return c.json({ error: "Unauthorized" }, 401);
+  if (auth.type !== "session") {
+    return c.json({ error: "Sign in to the dashboard to create API keys." }, 403);
+  }
+
+  const parsed = createApiKeySchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) {
+    return c.json({ error: "Invalid request", details: parsed.error.flatten() }, 400);
+  }
+
+  const db = drizzle(c.env.DB, { schema });
+  const id = generateId();
+  const rawApiKey = generatePrefixedToken("gfk_live", 20);
+  await db.insert(schema.apiKeys).values({
+    id,
+    workspaceId: auth.workspaceId,
+    name: parsed.data.name,
+    keyPrefix: rawApiKey.slice(0, 12),
+    keyHash: await sha256Hex(rawApiKey),
+    createdAt: Date.now(),
+  });
+  return c.json({ id, name: parsed.data.name, apiKey: rawApiKey }, 201);
+});
+
+app.delete("/v1/api-keys/:id", async (c) => {
+  const auth = await requireAuth(c);
+  if (!auth) return c.json({ error: "Unauthorized" }, 401);
+  if (auth.type !== "session") {
+    return c.json({ error: "Sign in to the dashboard to revoke API keys." }, 403);
+  }
+
+  const db = drizzle(c.env.DB, { schema });
+  const id = c.req.param("id");
+  const existing = await db.query.apiKeys.findFirst({
+    where: and(eq(schema.apiKeys.id, id), eq(schema.apiKeys.workspaceId, auth.workspaceId)),
+  });
+  if (!existing) return c.json({ error: "API key not found" }, 404);
+
+  await db.delete(schema.apiKeys).where(eq(schema.apiKeys.id, existing.id));
+  return c.json({ deleted: true, id: existing.id });
+});
+
+// Stateless Streamable HTTP server: no server-initiated SSE stream, which the spec signals with 405.
+app.get("/mcp", (c) => c.body(null, 405, { Allow: "POST" }));
+
 app.post("/mcp", async (c) => {
   const auth = await requireAuth(c);
   if (!auth) return c.json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Unauthorized" } }, 401);
@@ -2109,6 +2561,20 @@ app.post("/mcp", async (c) => {
   }
 
   const db = drizzle(c.env.DB, { schema });
+  // Notifications carry no id and must be acknowledged with an empty 202
+  if (body.method?.startsWith("notifications/")) return c.body(null, 202);
+  if (
+    auth.role === "viewer" &&
+    body.method === "tools/call" &&
+    ["create_form", "update_submission"].includes(String(body.params?.name))
+  ) {
+    return c.json({
+      jsonrpc: "2.0",
+      id: body.id ?? null,
+      error: { code: -32003, message: "Your viewer role is read-only." },
+    });
+  }
+
   const response = await handleMcpRequest({
     db,
     workspaceId: auth.workspaceId,
@@ -2154,6 +2620,13 @@ app.get("/v1/webhooks/deliveries", async (c) => {
   });
   const endpointMap = new Map(endpoints.map((e) => [e.id, e.url]));
   const deliveries = await db.query.webhookDeliveries.findMany({
+    where: inArray(
+      schema.webhookDeliveries.webhookEndpointId,
+      db
+        .select({ id: schema.webhookEndpoints.id })
+        .from(schema.webhookEndpoints)
+        .where(eq(schema.webhookEndpoints.workspaceId, auth.workspaceId))
+    ),
     orderBy: [desc(schema.webhookDeliveries.createdAt)],
     limit: 50,
   });
@@ -2197,6 +2670,9 @@ app.post("/v1/forms/:formId/webhooks", async (c) => {
   });
   if (!form) return c.json({ error: "Form not found" }, 404);
 
+  const limitError = await webhookLimitError(db, auth.workspaceId);
+  if (limitError) return c.json({ error: limitError }, 403);
+
   const id = generateId();
   const signingSecret = generatePrefixedToken("whsec", 24);
   const secretHash = await sha256Hex(signingSecret);
@@ -2207,7 +2683,7 @@ app.post("/v1/forms/:formId/webhooks", async (c) => {
     workspaceId: auth.workspaceId,
     url: parsed.data.url,
     secretHash,
-    signingSecret,
+    signingSecret: await encryptSecret(c.env, signingSecret),
     eventsJson: JSON.stringify(parsed.data.events),
     active: true,
     createdAt: Date.now(),
@@ -2244,7 +2720,7 @@ app.post("/v1/webhooks/:deliveryId/replay", async (c) => {
     db,
     deliveryId: delivery.id,
     endpointUrl: endpoint.url,
-    signingSecret: endpoint.signingSecret,
+    signingSecret: (await decryptSecret(c.env, endpoint.signingSecret)) ?? "",
     attemptCount: delivery.attemptCount,
     payload: {
       id: submission.id,
@@ -2268,7 +2744,7 @@ app.post("/v1/webhooks/:deliveryId/replay", async (c) => {
 });
 
 // ---------------------------------------------------------------------------
-// Billing Status & Paddle Webhook (Merchant of Record)
+// Billing (Dodo Payments, Merchant of Record)
 // ---------------------------------------------------------------------------
 
 app.get("/v1/billing/status", async (c) => {
@@ -2299,68 +2775,169 @@ app.get("/v1/billing/status", async (c) => {
       submissions: usage?.submissionCount ?? 0,
       spamBlocked: usage?.spamBlockedCount ?? 0,
     },
-    paddleConfigured: Boolean(c.env.PADDLE_WEBHOOK_SECRET),
-    prices: {
-      pro: c.env.PADDLE_PRICE_PRO || null,
-      ai: c.env.PADDLE_PRICE_AI || null,
-      agency: c.env.PADDLE_PRICE_AGENCY || null,
-    },
+    billingEnabled: Boolean(c.env.DODO_API_KEY),
+    hasSubscription: Boolean(workspace.billingSubscriptionId),
+    paymentIssue: Boolean(workspace.billingSubscriptionId) && planId === "free",
   });
 });
 
-app.post("/webhooks/paddle", async (c) => {
-  const secret = c.env.PADDLE_WEBHOOK_SECRET;
-  if (!secret) {
-    return c.json({ error: "Paddle webhook secret not configured" }, 503);
+/** Loads the workspace for a billing write. Only signed-in admins may spend money, never API keys. */
+async function requireBillingAdmin(c: import("hono").Context<{ Bindings: Env }>) {
+  const auth = await requireAuth(c);
+  if (!auth) return { error: c.json({ error: "Unauthorized" }, 401) };
+  if (auth.type !== "session" || !hasRole(auth.role, "admin")) {
+    return { error: c.json({ error: "Only signed-in workspace admins can manage billing." }, 403) };
   }
-
-  const signature = c.req.header("paddle-signature") || "";
-  const rawBody = await c.req.text();
-  const valid = await verifyPaddleSignature(rawBody, signature, secret);
-  if (!valid) {
-    return c.json({ error: "Invalid Paddle signature" }, 401);
-  }
-
-  const event = JSON.parse(rawBody) as {
-    event_type?: string;
-    data?: {
-      id?: string;
-      customer_id?: string;
-      custom_data?: { workspaceId?: string };
-      items?: Array<{ price?: { id?: string } }>;
-    };
-  };
-
-  const workspaceId = event.data?.custom_data?.workspaceId;
-  if (!workspaceId) {
-    return c.json({ received: true, ignored: "missing workspaceId" });
-  }
-
+  if (!c.env.DODO_API_KEY) return { error: c.json({ error: "Billing is not available yet." }, 503) };
   const db = drizzle(c.env.DB, { schema });
-  const eventType = event.event_type || "";
+  const workspace = await db.query.workspaces.findFirst({
+    where: eq(schema.workspaces.id, auth.workspaceId),
+  });
+  if (!workspace) return { error: c.json({ error: "Workspace not found" }, 404) };
+  return { workspace };
+}
 
-  if (eventType === "subscription.activated" || eventType === "subscription.updated") {
-    const priceId = event.data?.items?.[0]?.price?.id;
-    const plan = mapPaddlePriceToPlan(priceId, c.env);
-    if (plan) {
-      await db
-        .update(schema.workspaces)
-        .set({
-          plan,
-          billingCustomerId: event.data?.customer_id ?? null,
-          billingSubscriptionId: event.data?.id ?? null,
-          updatedAt: Date.now(),
-        })
-        .where(eq(schema.workspaces.id, workspaceId));
+const billingReturnUrl = (env: Env) =>
+  `${(env.APP_URL || "http://localhost:5173").replace(/\/$/, "")}/dashboard?billing=return`;
+
+app.post("/v1/billing/checkout", async (c) => {
+  const { workspace, error } = await requireBillingAdmin(c);
+  if (error) return error;
+  const parsed = billingPlanSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "Choose a valid plan." }, 400);
+  if (workspace.billingSubscriptionId) {
+    return c.json({ error: "This workspace already has a subscription. Change its plan instead." }, 409);
+  }
+  const productId = getProductId(parsed.data.plan, parsed.data.interval, c.env);
+  if (!productId) return c.json({ error: "That plan is not available yet." }, 503);
+
+  try {
+    const session = await createCheckout(c.env, {
+      productId,
+      email: workspace.ownerEmail,
+      name: workspace.name,
+      workspaceId: workspace.id,
+      returnUrl: billingReturnUrl(c.env),
+    });
+    if (session.checkout_url) return c.json({ url: session.checkout_url });
+  } catch {
+    // Logged by the Dodo client
+  }
+  return c.json({ error: "Could not start checkout. Please try again." }, 502);
+});
+
+app.post("/v1/billing/change-plan", async (c) => {
+  const { workspace, error } = await requireBillingAdmin(c);
+  if (error) return error;
+  const parsed = billingPlanSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "Choose a valid plan." }, 400);
+  if (!workspace.billingSubscriptionId) return c.json({ error: "There is no subscription to change." }, 409);
+  const productId = getProductId(parsed.data.plan, parsed.data.interval, c.env);
+  if (!productId) return c.json({ error: "That plan is not available yet." }, 503);
+
+  try {
+    const current = await getSubscription(c.env, workspace.billingSubscriptionId);
+    if (current.product_id === productId) return c.json({ error: "You are already on this plan." }, 409);
+    if (current.status !== "active") {
+      return c.json({ error: "Fix the payment problem on your subscription before changing plans." }, 409);
     }
-  } else if (eventType === "subscription.canceled") {
+    await changeSubscriptionPlan(c.env, current.subscription_id, productId);
+    // The webhook applies the new plan once the payment succeeds
+    return c.json({ requested: true }, 202);
+  } catch {
+    return c.json({ error: "Could not change the plan. You have not been moved to a new plan." }, 502);
+  }
+});
+
+app.post("/v1/billing/portal", async (c) => {
+  const { workspace, error } = await requireBillingAdmin(c);
+  if (error) return error;
+  if (!workspace.billingCustomerId) return c.json({ error: "There is no billing account yet." }, 409);
+  try {
+    const { link } = await createPortalSession(c.env, workspace.billingCustomerId, billingReturnUrl(c.env));
+    return c.json({ url: link });
+  } catch {
+    return c.json({ error: "Could not open the billing portal. Please try again." }, 502);
+  }
+});
+
+app.post("/webhooks/dodo", async (c) => {
+  if (!c.env.DODO_WEBHOOK_KEY || !c.env.DODO_API_KEY) {
+    return c.json({ error: "Dodo Payments is not configured" }, 503);
+  }
+  const rawBody = await c.req.text();
+  const valid = await verifyDodoSignature(
+    rawBody,
+    {
+      id: c.req.header("webhook-id"),
+      timestamp: c.req.header("webhook-timestamp"),
+      signature: c.req.header("webhook-signature"),
+    },
+    c.env.DODO_WEBHOOK_KEY
+  );
+  if (!valid) return c.json({ error: "Invalid signature" }, 401);
+
+  const event = JSON.parse(rawBody) as { type?: string; data?: { subscription_id?: string } };
+  const subscriptionId = event.data?.subscription_id;
+  if (!event.type?.startsWith("subscription.") || !subscriptionId) return c.json({ received: true });
+
+  // Events can arrive late or out of order, so act on the subscription's current state, not the payload.
+  // A failed lookup throws a 500, which makes Dodo deliver the event again.
+  const sub = await getSubscription(c.env, subscriptionId);
+  const db = drizzle(c.env.DB, { schema });
+  const workspaceId = sub.metadata?.workspaceId;
+  const workspace = await db.query.workspaces.findFirst({
+    where: workspaceId
+      ? eq(schema.workspaces.id, workspaceId)
+      : eq(schema.workspaces.billingSubscriptionId, subscriptionId),
+  });
+  if (!workspace) {
+    console.error(JSON.stringify({ level: "error", event: "dodo.workspace_not_found", subscriptionId }));
+    return c.json({ received: true, ignored: "unknown workspace" });
+  }
+
+  const linkedId = workspace.billingSubscriptionId;
+  const isLinked = linkedId === subscriptionId;
+  const state = classifyStatus(sub.status);
+
+  if (state === "paid") {
+    const plan = mapProductToPlan(sub.product_id, c.env);
+    if (!plan) {
+      console.error(JSON.stringify({ level: "error", event: "dodo.unknown_product", productId: sub.product_id }));
+      return c.json({ received: true, ignored: "unknown product" });
+    }
+    if (linkedId && !isLinked) {
+      // Two checkouts were completed: keep the newest and stop the other from renewing
+      const linked = await getSubscription(c.env, linkedId);
+      if (classifyStatus(linked.status) !== "ended") {
+        const linkedIsNewer = Date.parse(linked.created_at) >= Date.parse(sub.created_at);
+        const older = linkedIsNewer ? sub : linked;
+        if (!older.cancel_at_next_billing_date) await cancelAtPeriodEnd(c.env, older.subscription_id);
+        if (linkedIsNewer) return c.json({ received: true, ignored: "older subscription" });
+      }
+    }
     await db
       .update(schema.workspaces)
-      .set({ plan: "free", billingSubscriptionId: null, updatedAt: Date.now() })
-      .where(eq(schema.workspaces.id, workspaceId));
+      .set({
+        plan,
+        billingCustomerId: sub.customer.customer_id,
+        billingSubscriptionId: subscriptionId,
+        updatedAt: Date.now(),
+      })
+      .where(eq(schema.workspaces.id, workspace.id));
+  } else if (isLinked && state !== "ignore") {
+    await db
+      .update(schema.workspaces)
+      .set({
+        plan: "free",
+        // Keep a blocked subscription linked so the customer can fix it in the portal
+        billingSubscriptionId: state === "ended" ? null : subscriptionId,
+        updatedAt: Date.now(),
+      })
+      .where(eq(schema.workspaces.id, workspace.id));
   }
 
-  return c.json({ received: true, eventType });
+  return c.json({ received: true });
 });
 
 // ---------------------------------------------------------------------------
@@ -2411,7 +2988,7 @@ export default {
         db,
         deliveryId: delivery.id,
         endpointUrl: endpoint.url,
-        signingSecret: endpoint.signingSecret,
+        signingSecret: (await decryptSecret(env, endpoint.signingSecret)) ?? "",
         attemptCount: delivery.attemptCount,
         payload: {
           id: submission.id,
@@ -2442,6 +3019,20 @@ export default {
         .delete(schema.verificationTokens)
         .where(lte(schema.verificationTokens.expiresAt, nowMs));
 
+      // Encrypt signing secrets saved before SECRETS_ENCRYPTION_KEY was configured
+      if (env.SECRETS_ENCRYPTION_KEY) {
+        const plain = await db.query.webhookEndpoints.findMany({
+          where: notLike(schema.webhookEndpoints.signingSecret, "enc:%"),
+          limit: 50,
+        });
+        for (const ep of plain) {
+          await db
+            .update(schema.webhookEndpoints)
+            .set({ signingSecret: await encryptSecret(env, ep.signingSecret) })
+            .where(eq(schema.webhookEndpoints.id, ep.id));
+        }
+      }
+
       const allWorkspaces = await db.query.workspaces.findMany();
       for (const ws of allWorkspaces) {
         const planId = (ws.plan in PLAN_LIMITS ? ws.plan : "free") as PlanId;
@@ -2452,14 +3043,30 @@ export default {
         for (const wsForm of wsForms) {
           const days = Math.min(planDays, wsForm.retentionDaysOverride ?? planDays);
           const cutoff = nowMs - days * DAY_MS;
-          await db
-            .delete(schema.submissions)
-            .where(
-              and(
-                eq(schema.submissions.formId, wsForm.id),
-                lte(schema.submissions.createdAt, cutoff)
-              )
-            );
+          const expired = and(
+            eq(schema.submissions.formId, wsForm.id),
+            lte(schema.submissions.createdAt, cutoff)
+          );
+          await deleteUploads(env, db, ws.id, expired);
+          await db.delete(schema.submissions).where(expired);
+
+          // Encrypt integration credentials saved before SECRETS_ENCRYPTION_KEY was configured
+          if (env.SECRETS_ENCRYPTION_KEY) {
+            const sealed: Partial<typeof schema.forms.$inferInsert> = {};
+            for (const field of [
+              "slackWebhookUrl",
+              "discordWebhookUrl",
+              "telegramBotToken",
+              "notionApiKey",
+              "turnstileSecretEncrypted",
+            ] as const) {
+              const value = wsForm[field];
+              if (value && !isEncrypted(value)) sealed[field] = await encryptSecret(env, value);
+            }
+            if (Object.keys(sealed).length > 0) {
+              await db.update(schema.forms).set(sealed).where(eq(schema.forms.id, wsForm.id));
+            }
+          }
         }
       }
     })();

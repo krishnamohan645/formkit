@@ -83,6 +83,8 @@ export const forms = sqliteTable(
     blockedKeywordsJson: text("blocked_keywords_json").notNull().default("[]"),
     routingRulesJson: text("routing_rules_json").notNull().default("[]"),
     turnstileEnabled: integer("turnstile_enabled", { mode: "boolean" }).notNull().default(false),
+    // Provider and secret for the CAPTCHA switched on by turnstileEnabled
+    captchaProvider: text("captcha_provider").notNull().default("turnstile"), // turnstile | hcaptcha | recaptcha
     turnstileSecretEncrypted: text("turnstile_secret_encrypted"),
     autoresponderEnabled: integer("autoresponder_enabled", { mode: "boolean" })
       .notNull()

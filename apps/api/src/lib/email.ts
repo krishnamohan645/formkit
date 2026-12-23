@@ -1,3 +1,5 @@
+import { formatValue } from "./integrations.js";
+
 export interface EmailMessage {
   to: string | string[];
   cc?: string[];
@@ -141,7 +143,7 @@ export function renderSubmissionEmail(params: {
     params.aiIntent ? `AI Intent: ${params.aiIntent}${params.aiUrgency ? ` (urgency ${params.aiUrgency}/10)` : ""}` : null,
     params.aiSummary ? `Summary: ${params.aiSummary}` : null,
     "",
-    ...Object.entries(params.data).map(([k, v]) => `${k}: ${String(v ?? "")}`),
+    ...Object.entries(params.data).map(([k, v]) => `${k}: ${formatValue(v)}`),
   ].filter((line): line is string => line !== null);
 
   const escapeHtml = (value: string) =>
@@ -154,7 +156,7 @@ export function renderSubmissionEmail(params: {
   const rowsHtml = Object.entries(params.data)
     .map(
       ([k, v]) =>
-        `<tr><td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:600;color:#374151;vertical-align:top;width:160px;">${escapeHtml(k)}</td><td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;color:#111827;white-space:pre-wrap;">${escapeHtml(String(v ?? ""))}</td></tr>`
+        `<tr><td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:600;color:#374151;vertical-align:top;width:160px;">${escapeHtml(k)}</td><td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;color:#111827;white-space:pre-wrap;">${escapeHtml(formatValue(v))}</td></tr>`
     )
     .join("");
 

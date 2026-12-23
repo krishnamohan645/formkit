@@ -36,6 +36,7 @@ export function HostedFormView({ accessKey }: { accessKey: string }) {
   const [fields, setFields] = useState<FormField[]>(DEFAULT_FIELDS);
   const [redirectUrl, setRedirectUrl] = useState<string | null>(null);
   const [turnstileEnabled, setTurnstileEnabled] = useState(false);
+  const [showBranding, setShowBranding] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string | boolean>>({});
   const [loading, setLoading] = useState(true);
@@ -57,11 +58,13 @@ export function HostedFormView({ accessKey }: { accessKey: string }) {
           name: string;
           redirectUrl: string | null;
           turnstileEnabled?: boolean;
+          hideBranding?: boolean;
           fields: FormField[];
         };
         setName(data.name);
         setRedirectUrl(data.redirectUrl);
         setTurnstileEnabled(Boolean(data.turnstileEnabled));
+        setShowBranding(!data.hideBranding);
         if (Array.isArray(data.fields) && data.fields.length > 0) {
           setFields(data.fields);
         }
@@ -192,7 +195,18 @@ export function HostedFormView({ accessKey }: { accessKey: string }) {
         ) : (
           <>
             <h1 className="text-2xl font-bold tracking-tight text-slate-950">{name}</h1>
-            <p className="mt-1 text-xs text-slate-500">Powered by GetFormKit</p>
+            {showBranding && (
+              <p className="mt-1 text-xs text-slate-500">
+                <a
+                  href={`${apiUrl.replace(/\/$/, "")}/go/powered-by?from=hosted-form`}
+                  target="_blank"
+                  rel="noopener"
+                  className="underline-offset-2 hover:underline"
+                >
+                  Powered by GetFormKit
+                </a>
+              </p>
+            )}
 
             {error && (
               <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">

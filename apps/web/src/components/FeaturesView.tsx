@@ -195,7 +195,7 @@ Body: Hi {{name}}, thanks for reaching out! We'll reply within 24 hours.`,
       { title: "Email, Google & GitHub Sign-In", desc: "PBKDF2-SHA256 password hashing, password reset links, and OAuth login with CSRF protection.", benefit: "Fast onboarding" },
       { title: "Workspace Team & Roles", desc: "Invite teammates with owner, admin, editor, or viewer roles inside your workspace.", benefit: "Structured access" },
       { title: "White-Label Client Portals", desc: "Generate and revoke private read-only inbox links for every client—zero passwords shared.", benefit: "No $9/mo add-on" },
-      { title: "Usage Quotas & Paddle Billing", desc: "Real-time monthly submission counters with Free, Pro, AI Lead, and Agency tiers.", benefit: "No surprise bills" },
+      { title: "Usage Quotas & Simple Billing", desc: "Real-time monthly submission counters with Free, Pro, AI Lead, and Agency tiers.", benefit: "No surprise bills" },
     ],
   },
 ];

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/** Set to true to reopen new account creation (web UI, API and OAuth). */
-export const SIGNUPS_OPEN: boolean = false;
+/** Set to false to stop new account creation (email signup and OAuth). */
+export const SIGNUPS_OPEN: boolean = true;
 
 export const PLAN_LIMITS = {
   free: {
@@ -129,6 +129,8 @@ export const updateFormSchema = z.object({
   blockedKeywords: z.array(z.string().trim().min(1).max(100)).max(100).optional(),
   routingRules: z.array(routingRuleSchema).max(25).optional(),
   turnstileEnabled: z.boolean().optional(),
+  captchaProvider: z.enum(["turnstile", "hcaptcha", "recaptcha"]).optional(),
+  turnstileSecret: z.string().trim().max(200).optional().or(z.literal("")).nullable(),
   honeypotEnabled: z.boolean().optional(),
   aiTriageEnabled: z.boolean().optional(),
   autoresponderEnabled: z.boolean().optional(),
@@ -162,6 +164,15 @@ export const createWebhookSchema = z.object({
     .array(z.enum(["submission.created", "submission.spam"]))
     .min(1)
     .default(["submission.created"]),
+});
+
+export const billingPlanSchema = z.object({
+  plan: z.enum(["pro", "ai", "agency"]),
+  interval: z.enum(["monthly", "yearly"]).default("monthly"),
+});
+
+export const createApiKeySchema = z.object({
+  name: z.string().trim().min(1).max(80),
 });
 
 export const signupSchema = z.object({

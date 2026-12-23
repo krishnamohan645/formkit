@@ -59,6 +59,7 @@ export function App() {
   );
   const [featureSlug, setFeatureSlug] = useState<FeatureSlug>("forms-pages");
   const [blogSlug, setBlogSlug] = useState<string | null>(null);
+  const [docsBlock, setDocsBlock] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [resetMsg, setResetMsg] = useState<string | null>(null);
@@ -79,6 +80,7 @@ export function App() {
 
   const navigate = (next: Route) => {
     setRoute(next);
+    setDocsBlock(null);
     setMenuOpen(false);
     const nextPath = pathForRoute(next);
     if (window.location.pathname !== nextPath) {
@@ -272,7 +274,13 @@ export function App() {
         )}
         {route === "integrations" && (
           <div className="gk-shell">
-            <IntegrationsView onOpenDashboard={() => navigate("dashboard")} />
+            <IntegrationsView
+              onOpenDashboard={() => navigate("dashboard")}
+              onOpenDocs={(blockId) => {
+                navigate("docs");
+                setDocsBlock(blockId);
+              }}
+            />
           </div>
         )}
         {route === "pricing" && (
@@ -312,7 +320,7 @@ export function App() {
         )}
         {route === "docs" && (
           <div className="gk-shell">
-            <DocsView />
+            <DocsView initialBlockId={docsBlock} />
           </div>
         )}
         {route === "dashboard" && <DashboardView />}

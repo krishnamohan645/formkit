@@ -23,7 +23,7 @@ const DOCS: Record<
       ],
       [
         "4. Billing, Renewals & Cancellation",
-        "Paid subscriptions are processed by Paddle as our Merchant of Record, which manages global VAT/GST, invoicing, and payment compliance. Subscriptions renew automatically unless canceled before the renewal date. When canceled, access remains active through the end of the current billing period and then reverts to Free.",
+        "Paid subscriptions are processed by Dodo Payments as our Merchant of Record, which manages global VAT/GST, invoicing, and payment compliance. Subscriptions renew automatically unless canceled before the renewal date. When canceled, access remains active through the end of the current billing period and then reverts to Free.",
       ],
       [
         "5. Data Ownership & Exports",
@@ -66,7 +66,7 @@ const DOCS: Record<
       ],
       [
         "5. Infrastructure & Sub-Processors",
-        "GetFormKit runs on Cloudflare (Workers, D1 database, R2 object storage, Turnstile). Transactional email alerts and autoresponders are sent via Resend (primary) and Postmark (optional failover). Subscriptions and invoicing are handled by Paddle. User-configured integrations (Slack, Discord, Telegram, Notion, webhooks) send data only to endpoints you explicitly configure.",
+        "GetFormKit runs on Cloudflare (Workers, D1 database, R2 object storage, Turnstile). Transactional email alerts and autoresponders are sent via Resend (primary) and Postmark (optional failover). Subscriptions and invoicing are handled by Dodo Payments. User-configured integrations (Slack, Discord, Telegram, Notion, webhooks) send data only to endpoints you explicitly configure.",
       ],
       [
         "6. Browser Storage & Cookies",

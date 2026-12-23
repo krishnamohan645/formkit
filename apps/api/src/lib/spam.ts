@@ -143,6 +143,8 @@ export function evaluateHeuristicSpam(input: {
   };
 }
 
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
+
 export async function runAiTriage(params: {
   apiKey: string;
   subject: string | null;
@@ -160,24 +162,29 @@ export async function runAiTriage(params: {
     `Payload: ${JSON.stringify(params.data).slice(0, 3000)}`,
   ].join("\n");
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(params.apiKey)}`;
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
-    }),
-  });
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
 
-  if (!res.ok) return null;
-  const json = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) return null;
-
+  // AI triage is optional: any failure here must never block the submission itself
   try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
+      }),
+    });
+
+    if (!res.ok) {
+      console.error(JSON.stringify({ level: "error", event: "ai_triage.failed", status: res.status }));
+      return null;
+    }
+    const json = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) return null;
+
     const parsed = JSON.parse(text) as Partial<SpamAndTriageResult>;
     if (typeof parsed.spamScore === "number") {
       return {

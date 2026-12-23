@@ -113,18 +113,13 @@ async function run() {
   assert(statuses[0] === "inbox" && statuses[1] === "spam", "statuses are inbox + spam");
   console.log("  [OK] GET /v1/submissions");
 
-  // 6. Agency magic-link client portal
+  // 6. Client portals are an Agency feature, so a new Free workspace is refused
   const portalCreate = await req(`/v1/forms/${formId}/portal`, {
     method: "POST",
     headers: authHeaders,
   });
-  assert(portalCreate.status === 200 && portalCreate.json?.portalToken, "portal token created");
-  const portalRead = await req(`/portal/${portalCreate.json.portalToken}`);
-  assert(
-    portalRead.status === 200 && portalRead.json?.submissions?.length === 1,
-    "portal returns only non-spam inbox submission"
-  );
-  console.log("  [OK] Agency White-Label Portal");
+  assert(portalCreate.status === 403, "portal creation requires the Agency plan");
+  console.log("  [OK] Agency White-Label Portal plan check");
 
   // 7. CSV export
   const csv = await req("/v1/submissions/export?format=csv", { headers: authHeaders });

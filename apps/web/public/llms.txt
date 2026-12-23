@@ -1,0 +1,44 @@
+# GetFormKit
+
+> Form backend for websites. Point an HTML form or a fetch() call at one URL and GetFormKit filters spam, stores submissions, sends email alerts, triggers webhooks, and lets AI assistants work with the inbox over MCP.
+
+## Quick start
+
+1. Create a form in the dashboard and copy its access key.
+2. Send a POST request to `https://api.getformkit.com/submit` with the access key in a field called `access_key`.
+3. Verify the notification email address to receive alerts.
+
+```html
+<form action="https://api.getformkit.com/submit" method="POST">
+  <input type="hidden" name="access_key" value="YOUR_ACCESS_KEY" />
+  <input type="text" name="name" required />
+  <input type="email" name="email" required />
+  <textarea name="message" required></textarea>
+  <button type="submit">Send</button>
+</form>
+```
+
+Moving from Web3Forms: keep the same field names, then change the form's URL and access key.
+
+## MCP server
+
+- URL: `https://api.getformkit.com/mcp` (HTTP POST)
+- Header: `Authorization: Bearer YOUR_API_KEY`. Create the key in the dashboard under Account & API.
+- Tools: `list_forms`, `create_form`, `list_submissions`, `update_submission`, `get_analytics`
+
+## Plans (USD per month)
+
+- Free: $0, 500 submissions, 10 forms
+- Pro: $15, 15,000 submissions, 100 forms, file uploads, autoresponder
+- AI Lead: $29, 25,000 submissions, 250 forms, AI lead triage
+- Agency: $59, 50,000 submissions, 1,000 forms, white-label client portal
+
+## Pages
+
+- [Docs](https://getformkit.com/docs): setup, API, MCP, limits and errors
+- [Integrations](https://getformkit.com/integrations): how to connect each tool
+- [Features](https://getformkit.com/features)
+- [Pricing](https://getformkit.com/pricing)
+- [Migrate](https://getformkit.com/migrate): moving from another form service
+- [Compare](https://getformkit.com/compare)
+- [Blog](https://getformkit.com/blog)
